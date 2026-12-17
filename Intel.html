@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRADEX - Trading Journal</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#6366f1}body{background:#0f172a;color:#e2e8f0;font-family:Inter,sans-serif}.mono{font-family:'JetBrains Mono',monospace}
+.card{background:#161e2e;border:1px solid #263147;border-radius:16px}.inp{width:100%;background:#0b0f19;border:1px solid #263147;border-radius:12px;padding:10px 12px;font-size:12px;color:#fff}
+.btn{background:linear-gradient(90deg,var(--accent),#7c3aed);color:#fff;font-weight:600;border-radius:12px;padding:10px 16px;font-size:12px}
+.nav{width:100%;text-align:left;padding:10px 12px;border-radius:10px;font-size:14px;color:#94a3b8}.nav.active{background:rgba(99,102,241,.18);color:#a5b4fc}
+.auth-tab.active,.pill.active{background:var(--accent);color:#fff}
+</style></head><body>
+
+<div id="loginScreen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0b0f19]">
+<div class="w-full max-w-md card overflow-hidden">
+<div class="p-6 border-b border-[#263147]"><h2 class="text-xl font-black tracking-widest text-white">TRA<span class="text-indigo-400">DEX</span></h2><p class="text-xs text-slate-400">Your trading journal</p></div>
+<div class="p-6 space-y-4">
+<div class="grid grid-cols-3 gap-1 bg-[#0b0f19] p-1 rounded-xl text-xs font-semibold">
+<button data-tab="signin" class="auth-tab active py-2 rounded-lg">Sign In</button>
+<button data-tab="signup" class="auth-tab py-2 rounded-lg">Register</button>
+<button data-tab="reset" class="auth-tab py-2 rounded-lg">Reset PW</button></div>
+<form id="loginForm" class="space-y-3">
+<div id="nameRow" class="hidden grid-cols-2 gap-3"><input id="loginName" class="inp" placeholder="Trader Name"><input id="loginHandle" class="inp" placeholder="@handle"></div>
+<input id="loginEmail" type="email" required class="inp" placeholder="you@example.com">
+<div id="pwGroup" class="relative"><input id="loginPassword" type="password" class="inp pr-14" placeholder="Password"><button type="button" id="togglePw" class="absolute right-3 top-2.5 text-xs text-slate-400">Show</button></div>
+<div id="confirmGroup" class="hidden"><input id="loginConfirm" type="password" class="inp" placeholder="Confirm password"></div>
+<p id="authMsg" class="text-[11px] text-slate-400">Sign in to open your vault.</p>
+<button id="loginBtn" class="btn w-full">Sign In to Journal</button>
+</form></div></div></div>
+
+<div id="app" class="hidden min-h-screen">
+<aside id="sidebar" class="fixed lg:sticky top-0 z-40 h-screen w-64 bg-[#0b0f19] border-r border-[#263147] p-4 flex-col gap-3 hidden lg:flex shrink-0">
+<div class="flex justify-between"><div class="font-black tracking-widest text-white text-lg">TRA<span class="text-indigo-400">DEX</span></div><button class="lg:hidden" onclick="toggleSidebar()">✕</button></div>
+<button class="btn w-full" onclick="openTrade()">+ Add Trade</button>
+<nav id="nav" class="space-y-1 overflow-y-auto"></nav>
+<div class="mt-auto space-y-2">
+<button class="inp text-left" onclick="exportCSV()">Export CSV</button>
+<button class="inp text-left" onclick="exportJSON()">JSON Backup</button>
+<label class="inp block cursor-pointer">Restore JSON<input type="file" accept=".json" class="hidden" onchange="restoreJSON(event)"></label>
+<div class="card p-3"><div id="uName" class="text-xs font-bold text-white">Trader</div><div id="uEmail" class="text-[11px] text-slate-400 truncate"></div>
+<button onclick="signOut()" class="text-xs text-amber-400 mt-2">Sign Out</button></div></div></aside>
+
+<main class="flex-1 min-w-0">
+<header class="sticky top-0 z-30 bg-[#0b0f19]/95 border-b border-[#263147] p-4 space-y-3">
+<div class="flex items-center justify-between gap-3">
+<div class="flex items-center gap-3"><button class="lg:hidden card px-3 py-2" onclick="toggleSidebar()">☰</button><h1 id="pageTitle" class="font-bold text-white text-lg">Dashboard</h1></div>
+<div class="flex gap-2"><select id="accountFilter" class="inp !w-auto" onchange="renderAll()"><option value="ALL">All Accounts</option></select>
+<input id="globalSearch" class="inp !w-44 hidden md:block" placeholder="Search pair or note" oninput="renderAll()">
+<button class="btn lg:hidden" onclick="openTrade()">+ Add</button></div></div>
+<div class="flex flex-wrap gap-2 items-center">
+<button data-range="all" class="pill active px-3 py-1 rounded-full text-[11px] border border-[#263147]">All Time</button>
+<button data-range="month" class="pill px-3 py-1 rounded-full text-[11px] border border-[#263147]">This Month</button>
+<button data-range="week" class="pill px-3 py-1 rounded-full text-[11px] border border-[#263147]">This Week</button>
+<button data-range="custom" class="pill px-3 py-1 rounded-full text-[11px] border border-[#263147]">Custom</button>
+<span id="customRange" class="hidden gap-2"><input id="rangeStart" type="date" class="inp !w-auto" onchange="renderAll()"><input id="rangeEnd" type="date" class="inp !w-auto" onchange="renderAll()"></span>
+</div></header>
+<div id="views" class="p-4 sm:p-6 space-y-6 max-w-[1500px] mx-auto"></div>
+</main></div>
+
+<div id="tradeModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
+<form id="tradeForm" class="card w-full max-w-lg p-5 space-y-3 my-auto">
+<div class="flex justify-between"><h3 class="font-bold text-white">Add / Edit Trade</h3><button type="button" onclick="closeModal('tradeModal')">✕</button></div>
+<input type="hidden" id="editId"><select id="fAccount" class="inp" onchange="riskBanner()"></select>
+<input id="fPair" required class="inp mono uppercase" placeholder="XAUUSD">
+<div class="flex flex-wrap gap-1" id="pairChips"></div>
+<div class="grid grid-cols-2 gap-3"><input id="fDate" type="date" required class="inp">
+<select id="fDirection" class="inp"><option>Long</option><option>Short</option></select></div>
+<div class="grid grid-cols-2 gap-3"><select id="fResult" class="inp" onchange="riskBanner()"><option>TP</option><option>SL</option><option>BE</option></select>
+<input id="fAmount" type="number" step="any" min="0" required class="inp" placeholder="Amount $" oninput="riskBanner()"></div>
+<div id="riskBanner"></div>
+<select id="fPlaybook" class="inp"></select>
+<label class="block border-2 border-dashed border-[#263147] rounded-xl p-4 text-center text-xs cursor-pointer">Tap to add chart screenshots<input id="fShots" type="file" accept="image/*" multiple class="hidden"></label>
+<div id="shotPreview" class="grid grid-cols-4 gap-2"></div>
+<textarea id="fNotes" class="inp" placeholder="Notes"></textarea>
+<button class="btn w-full">Save Trade</button></form></div>
+
+<div id="accountModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+<form id="accountForm" class="card w-full max-w-md p-5 space-y-3">
+<div class="flex justify-between"><h3 class="font-bold text-white">Funded / Eval Account</h3><button type="button" onclick="closeModal('accountModal')">✕</button></div>
+<input type="hidden" id="accId"><input id="accName" required class="inp" placeholder="Topstep $50K Eval">
+<div class="grid grid-cols-2 gap-3"><select id="accType" class="inp"><option>Evaluation</option><option>Funded</option><option>Personal</option></select>
+<select id="accStatus" class="inp"><option>Active</option><option>Payout Ready</option><option>Passed</option><option>Breached</option></select></div>
+<div class="grid grid-cols-2 gap-3"><input id="accStart" type="number" step="any" class="inp" placeholder="Starting balance"><input id="accMaxLoss" type="number" step="any" class="inp" placeholder="Max loss $">
+<input id="accDailyLoss" type="number" step="any" class="inp" placeholder="Daily loss $"><input id="accTarget" type="number" step="any" class="inp" placeholder="Profit target $"></div>
+<button class="btn w-full">Save Account</button></form></div>
+
+<div id="playbookModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+<form id="playbookForm" class="card w-full max-w-md p-5 space-y-3">
+<div class="flex justify-between"><h3 class="font-bold text-white">Playbook</h3><button type="button" onclick="closeModal('playbookModal')">✕</button></div>
+<input type="hidden" id="pbId"><input id="pbName" required class="inp" placeholder="London Breakout">
+<textarea id="pbRules" rows="5" class="inp" placeholder="Rules, entry, invalidation..."></textarea>
+<button class="btn w-full">Save Playbook</button></form></div>
+
+<div id="imgViewer" class="hidden fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4" onclick="this.classList.add('hidden')"><img id="imgViewerImg" class="max-h-full max-w-full rounded-xl"></div>
+
+<script>
+const SUPABASE_URL='https://zsqbueuocbqypozuvqmd.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_KInbe48v0k0cjQwH4i4BXQ_Mfgy63J9';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+let user=null,mode='signin',view='dashboard',range='all',calDate=new Date(),editingPayoutId=null;
+let trades=[],accounts=[],playbooks=[],payouts=[],notes={},charts={},shotData=[],currentTheme='#6366f1';
+const views=[['dashboard','Dashboard'],['journal','Daily Journal'],['trades','Trades Log'],['accounts','Funded & Eval'],['playbooks','Playbooks'],['analytics','Reports / Analytics'],['payouts','Payouts'],['themes','Themes']];
+const THEMES={'#6366f1':['#0f172a','#161e2e'],'#10b981':['#071a12','#0d2419'],'#f43f5e':['#1a0710','#24101a'],'#f59e0b':['#1a1205','#241a0d'],'#06b6d4':['#05181d','#0b2229'],'#8b5cf6':['#120a24','#1c1233'],'#3b82f6':['#071426','#0d1f38'],'#ec4899':['#1d0716','#2a1021'],'#84cc16':['#121a05','#1c280d'],'#f97316':['#1d1005','#2a1a0d']};
+const money=n=>(n<0?'-$':'$')+Math.abs(Number(n)||0).toFixed(2);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function setMode(m){mode=m;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===m));
+$('nameRow').className=m==='signup'?'grid grid-cols-2 gap-3':'hidden';$('confirmGroup').classList.toggle('hidden',m==='signin');
+$('pwGroup').classList.toggle('hidden',m==='reset');$('loginBtn').textContent=m==='signup'?'Create Account':m==='reset'?'Send Reset Email':'Sign In to Journal'}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setMode(b.dataset.tab));
+$('togglePw').onclick=()=>{const p=$('loginPassword');p.type=p.type==='password'?'text':'password'};
+$('loginForm').onsubmit=async e=>{e.preventDefault();const email=$('loginEmail').value.trim().toLowerCase(),pw=$('loginPassword').value;
+const fail=m=>{$('authMsg').textContent=m;$('authMsg').className='text-[11px] text-rose-400'};
+try{if(mode==='reset'){const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href});if(error)throw error;$('authMsg').textContent='Reset email sent.';return}
+if(pw.length<8)return fail('Password must be 8+ characters.');
+if(mode==='signup'){if(pw!==$('loginConfirm').value)return fail('Passwords do not match.');
+const{data,error}=await sb.auth.signUp({email,password:pw,options:{data:{name:$('loginName').value||'Trader',handle:$('loginHandle').value}}});
+if(error)throw error;if(!data.session)return fail('Confirm your email, then sign in.')}
+else{const{error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error}
+loadSession()}catch(err){fail(err.message)}};
+sb.auth.onAuthStateChange(async(event)=>{if(event==='PASSWORD_RECOVERY'){const pw=prompt('Enter new password (8+ characters)');
+if(pw&&pw.length>=8){const{error}=await sb.auth.updateUser({password:pw});alert(error?error.message:'Password updated');await sb.auth.signOut();location.reload()}}});
+async function loadSession(){const{data}=await sb.auth.getSession();user=data.session?.user||null;if(user)showApp()}
+async function signOut(){await sb.auth.signOut();location.reload()}
+async function showApp(){$('loginScreen').classList.add('hidden');$('app').classList.remove('hidden');$('app').classList.add('flex');
+$('uName').textContent=user.user_metadata?.name||'Trader';$('uEmail').textContent=user.email;buildNav();await loadAll();
+sb.channel('tradex-live').on('postgres_changes',{event:'*',schema:'public',table:'trades'},loadAll)
+.on('postgres_changes',{event:'*',schema:'public',table:'accounts'},loadAll)
+.on('postgres_changes',{event:'*',schema:'public',table:'playbooks'},loadAll)
+.on('postgres_changes',{event:'*',schema:'public',table:'payouts'},loadAll).subscribe()}
+function toggleSidebar(){const s=$('sidebar');s.classList.toggle('hidden');s.classList.toggle('flex')}
+function buildNav(){$('nav').innerHTML=views.map(v=>`<button class="nav ${view===v[0]?'active':''}" onclick="switchView('${v[0]}')">${v[1]}</button>`).join('');
+$('pairChips').innerHTML=['EURUSD','GBPUSD','USDJPY','XAUUSD','NAS100','US30'].map(p=>`<button type="button" class="px-2 py-1 rounded-full border border-[#263147] text-[11px] mono" onclick="document.getElementById('fPair').value='${p}'">${p}</button>`).join('')}
+function switchView(v){view=v;$('pageTitle').textContent=views.find(x=>x[0]===v)[1];buildNav();renderAll();if(innerWidth<1024)$('sidebar').classList.add('hidden')}
+document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{range=b.dataset.range;document.querySelectorAll('[data-range]').forEach(x=>x.classList.toggle('active',x===b));
+$('customRange').className=range==='custom'?'flex gap-2':'hidden';renderAll()});
+function openModal(id){$(id).classList.remove('hidden')}function closeModal(id){$(id).classList.add('hidden')}
+function openTrade(){$('tradeForm').reset();$('editId').value='';shotData=[];$('shotPreview').innerHTML='';$('riskBanner').innerHTML='';$('fDate').value=new Date().toISOString().slice(0,10);openModal('tradeModal')}
+
+async function loadAll(){const[t,a,p,pay,n,s]=await Promise.all([sb.from('trades').select('*').order('trade_date'),sb.from('accounts').select('*'),
+sb.from('playbooks').select('*'),sb.from('payouts').select('*').order('payout_date',{ascending:false}),sb.from('journal_notes').select('*'),
+sb.from('user_settings').select('*').eq('user_id',user.id).maybeSingle()]);
+for(const r of[t,a,p,pay,n])if(r.error)alert(r.error.message);
+trades=t.data||[];accounts=a.data||[];playbooks=p.data||[];payouts=pay.data||[];notes={};(n.data||[]).forEach(x=>notes[x.note_date]=x.note);
+if(s.data?.theme)currentTheme=s.data.theme;
+$('accountFilter').innerHTML='<option value="ALL">All Accounts</option>'+accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
+$('fAccount').innerHTML='<option value="">No account</option>'+accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
+$('fPlaybook').innerHTML='<option>None</option>'+playbooks.map(p=>`<option>${esc(p.name)}</option>`).join('');renderAll()}
+
+function filtered(){let t=[...trades];const acc=$('accountFilter').value,q=($('globalSearch').value||'').toLowerCase();
+if(acc!=='ALL')t=t.filter(x=>String(x.account_id)===acc);if(q)t=t.filter(x=>(x.pair+' '+x.notes+' '+x.playbook).toLowerCase().includes(q));
+const now=new Date();if(range==='month')t=t.filter(x=>x.trade_date.slice(0,7)===now.toISOString().slice(0,7));
+if(range==='week'){const d=new Date(now);d.setDate(now.getDate()-7);t=t.filter(x=>x.trade_date>=d.toISOString().slice(0,10))}
+if(range==='custom'){if($('rangeStart').value)t=t.filter(x=>x.trade_date>=$('rangeStart').value);if($('rangeEnd').value)t=t.filter(x=>x.trade_date<=$('rangeEnd').value)}
+return t.sort((a,b)=>a.trade_date.localeCompare(b.trade_date))}
+function stats(t){const net=t.reduce((s,x)=>s+ +x.pnl,0),w=t.filter(x=>x.pnl>0),l=t.filter(x=>x.pnl<0),be=t.filter(x=>+x.pnl===0);
+const gw=w.reduce((s,x)=>s+ +x.pnl,0),gl=Math.abs(l.reduce((s,x)=>s+ +x.pnl,0)),days={};t.forEach(x=>days[x.trade_date]=(days[x.trade_date]||0)+ +x.pnl);
+const green=Object.values(days).filter(x=>x>0).length;
+return{net,w,l,be,gw,gl,pf:gl?gw/gl:gw?99:0,win:t.length?w.length/t.length*100:0,dayWin:Object.keys(days).length?green/Object.keys(days).length*100:0,days,green,dayCount:Object.keys(days).length,avgW:w.length?gw/w.length:0,avgL:l.length?gl/l.length:0}}
+function makeChart(id,type,labels,data){const el=$(id);if(!el)return;charts[id]=new Chart(el,{type,data:{labels,datasets:[{data,borderColor:currentTheme,backgroundColor:currentTheme+'55',fill:type==='line',tension:.3}]},
+options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#94a3b8'}},y:{ticks:{color:'#94a3b8'}}}}})}
+function applyTheme(){document.documentElement.style.setProperty('--accent',currentTheme);const t=THEMES[currentTheme];if(t){document.body.style.background=t[0];
+document.querySelectorAll('.card').forEach(el=>el.style.background=t[1])}}
+function renderAll(){Object.values(charts).forEach(c=>c.destroy());charts={};
+({dashboard:vDashboard,journal:vJournal,trades:vTrades,accounts:vAccounts,playbooks:vPlaybooks,analytics:vAnalytics,payouts:vPayouts,themes:vThemes}[view])();applyTheme()}
+
+function vDashboard(){const t=filtered(),s=stats(t);let run=0;const eq=t.map(x=>run+= +x.pnl);
+const zella=Math.round(Math.min(100,s.win*.35+Math.min(s.pf,3)/3*35+s.dayWin*.3));
+$('views').innerHTML=`<div class="grid grid-cols-2 xl:grid-cols-5 gap-4">
+${[['Net P&L',money(s.net),t.length+' trades'],['Trade Win %',s.win.toFixed(1)+'%',s.w.length+'W • '+s.l.length+'L • '+s.be.length+'BE'],
+['Profit Factor',s.pf.toFixed(2),money(s.gw)+' / '+money(-s.gl)],['Day Win %',s.dayWin.toFixed(1)+'%',s.green+' / '+s.dayCount+' green'],
+['Avg Win / Loss',s.avgL?(s.avgW/s.avgL).toFixed(2):'0.00',money(s.avgW)+' / '+money(-s.avgL)]].map(x=>`<div class="card p-4"><div class="text-xs text-slate-400">${x[0]}</div><div class="text-2xl font-bold mono text-white">${x[1]}</div><div class="text-[11px] text-slate-500">${x[2]}</div></div>`).join('')}</div>
+<div class="card p-5"><h3 class="font-semibold text-white mb-2">Funded / Eval Risk</h3>${accounts.length?accounts.map(a=>accountCard(a,true)).join(''):'<p class="text-xs text-slate-400">No accounts yet.</p>'}</div>
+<div class="grid xl:grid-cols-3 gap-6"><div class="card p-5 xl:col-span-2"><h3 class="font-semibold text-white mb-3">Equity Curve</h3><div class="h-72"><canvas id="eq"></canvas></div></div>
+<div class="card p-5"><h3 class="font-semibold text-white">Zella Score</h3><div class="text-5xl font-black mono my-6" style="color:${currentTheme}">${zella}<span class="text-sm text-slate-500">/100</span></div><p class="text-xs text-slate-400">Win rate, profit factor and consistency.</p></div></div>
+<div class="grid 2xl:grid-cols-3 gap-6"><div class="card p-5 2xl:col-span-2">${calendarHTML(s)}</div>
+<div class="card p-5"><div class="flex justify-between mb-3"><h3 class="font-semibold text-white">Recent Trades</h3><button class="text-indigo-400 text-xs" onclick="switchView('trades')">View all</button></div>
+${[...t].reverse().slice(0,8).map(x=>`<div class="flex justify-between py-2 border-b border-[#263147] text-xs"><span class="mono font-bold text-white">${esc(x.pair)} ${x.result}</span><span class="mono ${x.pnl>=0?'text-emerald-400':'text-rose-400'}">${money(x.pnl)}</span></div>`).join('')||'<p class="text-xs text-slate-500">No trades yet.</p>'}</div></div>`;
+makeChart('eq','line',t.map(x=>x.trade_date),eq)}
+function calendarHTML(s){const y=calDate.getFullYear(),m=calDate.getMonth(),first=new Date(y,m,1),days=new Date(y,m+1,0).getDate();let cells='',mp=0;
+for(let i=0;i<first.getDay();i++)cells+='<div></div>';
+for(let d=1;d<=days;d++){const k=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`,v=s.days[k];if(v)mp+=v;
+cells+=`<div class="min-h-[70px] rounded-xl border ${v>0?'border-emerald-500/50 bg-emerald-500/10':v<0?'border-rose-500/50 bg-rose-500/10':'border-[#263147]'} p-2"><div class="text-[11px] text-slate-400">${d}</div>${v!==undefined?`<div class="mono text-xs font-bold ${v>=0?'text-emerald-400':'text-rose-400'}">${money(v)}</div>`:''}</div>`}
+return `<div class="flex justify-between mb-4"><h3 class="font-semibold text-white">Calendar <span class="mono text-emerald-400 text-xs">${money(mp)}</span></h3>
+<div class="flex gap-2 items-center"><button onclick="calDate.setMonth(calDate.getMonth()-1);renderAll()">‹</button><span class="text-xs text-white">${calDate.toLocaleString('default',{month:'long',year:'numeric'})}</span><button onclick="calDate.setMonth(calDate.getMonth()+1);renderAll()">›</button></div></div>
+<div class="grid grid-cols-7 gap-1.5 text-center text-[10px] text-slate-400 mb-1"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div><div class="grid grid-cols-7 gap-1.5">${cells}</div>`}
+
+function tradeRow(x){return `<tr class="border-b border-[#263147] text-xs"><td class="p-3 mono">${x.trade_date}</td><td class="p-3 mono font-bold text-white">${esc(x.pair)}</td><td class="p-3">${x.direction}</td><td class="p-3">${x.result}</td>
+<td class="p-3 text-right mono ${x.pnl>=0?'text-emerald-400':'text-rose-400'}">${money(x.pnl)}</td><td class="p-3">${esc(x.playbook||'None')}</td>
+<td class="p-3">${(x.screenshots||[]).map(src=>`<img src="${src}" onclick="viewImg(this.src)" class="w-10 h-10 object-cover rounded inline-block mr-1 cursor-pointer">`).join('')}</td>
+<td class="p-3 whitespace-nowrap"><button class="text-indigo-400 mr-2" onclick="editTrade(${x.id})">Edit</button><button class="text-rose-400" onclick="delRow('trades',${x.id})">Delete</button></td></tr>`}
+function vTrades(){$('views').innerHTML=`<div class="card overflow-hidden"><div class="p-4 flex flex-wrap gap-2 border-b border-[#263147]">
+<input id="tSearch" class="inp !w-52" placeholder="Search..." oninput="filterTable()">
+<select id="tPair" class="inp !w-auto" onchange="filterTable()"><option value="">All Pairs</option>${[...new Set(trades.map(x=>x.pair))].map(p=>`<option>${esc(p)}</option>`).join('')}</select>
+<select id="tDir" class="inp !w-auto" onchange="filterTable()"><option value="">All Directions</option><option>Long</option><option>Short</option></select>
+<select id="tRes" class="inp !w-auto" onchange="filterTable()"><option value="">All Results</option><option>TP</option><option>SL</option><option>BE</option></select>
+<select id="tPb" class="inp !w-auto" onchange="filterTable()"><option value="">All Playbooks</option>${playbooks.map(p=>`<option>${esc(p.name)}</option>`).join('')}</select>
+<button class="btn" onclick="exportCSV()">CSV</button></div>
+<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[11px] uppercase text-slate-400"><tr><th class="p-3">Date</th><th class="p-3">Pair</th><th class="p-3">Direction</th><th class="p-3">Result</th><th class="p-3 text-right">P&L</th><th class="p-3">Playbook</th><th class="p-3">Screenshots</th><th class="p-3">Actions</th></tr></thead>
+<tbody id="tradeBody">${[...filtered()].reverse().map(tradeRow).join('')}</tbody></table></div></div>`}
+function filterTable(){let t=filtered();const q=$('tSearch').value.toLowerCase();if(q)t=t.filter(x=>(x.pair+x.notes+x.playbook).toLowerCase().includes(q));
+if($('tPair').value)t=t.filter(x=>x.pair===$('tPair').value);if($('tDir').value)t=t.filter(x=>x.direction===$('tDir').value);
+if($('tRes').value)t=t.filter(x=>x.result===$('tRes').value);if($('tPb').value)t=t.filter(x=>x.playbook===$('tPb').value);
+$('tradeBody').innerHTML=[...t].reverse().map(tradeRow).join('')}
+function viewImg(src){$('imgViewerImg').src=src;$('imgViewer').classList.remove('hidden')}
+
+function vJournal(){const by={};filtered().forEach(x=>{(by[x.trade_date]=by[x.trade_date]||[]).push(x)});
+$('views').innerHTML=Object.keys(by).sort().reverse().map(d=>{const s=stats(by[d]);return `<div class="card p-5 space-y-3">
+<div class="flex justify-between"><h3 class="font-bold text-white">${d}</h3><span class="mono font-bold ${s.net>=0?'text-emerald-400':'text-rose-400'}">${money(s.net)}</span></div>
+<div class="text-xs text-slate-400">${by[d].length} trades • ${s.win.toFixed(0)}% win rate</div>
+${by[d].map(x=>`<div class="flex justify-between text-xs border-b border-[#263147] py-2"><span class="mono text-white">${esc(x.pair)} ${x.direction} ${x.result}</span><span class="mono ${x.pnl>=0?'text-emerald-400':'text-rose-400'}">${money(x.pnl)}</span></div>`).join('')}
+<textarea id="note-${d}" class="inp" placeholder="Daily review notes...">${esc(notes[d]||'')}</textarea>
+<button class="btn" onclick="saveNote('${d}')">Save Review</button></div>`}).join('')||'<div class="card p-8 text-center text-slate-500">No journal days yet.</div>'}
+async function saveNote(d){const{error}=await sb.from('journal_notes').upsert({user_id:user.id,note_date:d,note:$('note-'+d).value},{onConflict:'user_id,note_date'});
+alert(error?error.message:'Saved');if(!error)notes[d]=$('note-'+d).value}
+
+function accountCard(a,compact){const s=stats(trades.filter(x=>String(x.account_id)===String(a.id)));
+const bal=+a.start_balance+s.net,buffer=+a.max_loss+s.net,prog=a.profit_target?Math.max(0,Math.min(100,s.net/a.profit_target*100)):0;
+return `<div class="${compact?'border-b border-[#263147] py-3':'card p-5'} space-y-2"><div class="flex justify-between">
+<div><div class="font-bold text-white text-sm">${esc(a.name)}</div><div class="text-[11px] text-slate-400">${a.type} • ${a.status}</div></div>
+${compact?'':`<div><button class="text-indigo-400 text-xs mr-2" onclick="editAccount(${a.id})">Edit</button><button class="text-rose-400 text-xs" onclick="delRow('accounts',${a.id})">Delete</button></div>`}</div>
+<div class="grid grid-cols-3 gap-2 text-xs"><div>Balance<div class="mono text-white font-bold">${money(bal)}</div></div>
+<div>Net P&L<div class="mono ${s.net>=0?'text-emerald-400':'text-rose-400'} font-bold">${money(s.net)}</div></div>
+<div>Buffer<div class="mono text-white font-bold">${money(buffer)}</div></div></div>
+<div class="text-[11px] text-slate-400">Daily loss ${money(a.daily_loss)} • Target ${money(a.profit_target)}</div>
+<div class="h-2 bg-black/40 rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${prog}%"></div></div></div>`}
+function vAccounts(){$('views').innerHTML=`<div class="flex justify-between"><h2 class="font-bold text-white">Funded & Evaluation</h2>
+<button class="btn" onclick="document.getElementById('accountForm').reset();document.getElementById('accId').value='';openModal('accountModal')">+ Add Account</button></div>
+<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-5">${accounts.map(a=>accountCard(a)).join('')||'<p class="text-slate-500 text-sm">No accounts yet.</p>'}</div>`}
+function editAccount(id){const a=accounts.find(x=>x.id===id);$('accId').value=id;$('accName').value=a.name;$('accType').value=a.type;$('accStatus').value=a.status;
+$('accStart').value=a.start_balance;$('accMaxLoss').value=a.max_loss;$('accDailyLoss').value=a.daily_loss;$('accTarget').value=a.profit_target;openModal('accountModal')}
+$('accountForm').onsubmit=async e=>{e.preventDefault();const row={user_id:user.id,name:$('accName').value,type:$('accType').value,status:$('accStatus').value,
+start_balance:+$('accStart').value||0,max_loss:+$('accMaxLoss').value||0,daily_loss:+$('accDailyLoss').value||0,profit_target:+$('accTarget').value||0};
+const{error}=await($('accId').value?sb.from('accounts').update(row).eq('id',$('accId').value):sb.from('accounts').insert(row));
+if(error)alert(error.message);else{closeModal('accountModal');loadAll()}};
+
+function vPlaybooks(){$('views').innerHTML=`<div class="flex justify-between"><h2 class="font-bold text-white">Strategy Playbooks</h2>
+<button class="btn" onclick="document.getElementById('playbookForm').reset();document.getElementById('pbId').value='';openModal('playbookModal')">+ New Playbook</button></div>
+<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-5">${playbooks.map(p=>{const s=stats(trades.filter(x=>x.playbook===p.name));return `<div class="card p-5 space-y-2">
+<div class="flex justify-between"><h3 class="font-bold text-white">${esc(p.name)}</h3><div><button class="text-indigo-400 text-xs mr-2" onclick="editPlaybook(${p.id})">Edit</button><button class="text-rose-400 text-xs" onclick="delRow('playbooks',${p.id})">Delete</button></div></div>
+<p class="text-xs text-slate-400 whitespace-pre-wrap">${esc(p.rules)}</p><div class="text-xs mono">Net ${money(s.net)} • ${s.win.toFixed(0)}% WR • PF ${s.pf.toFixed(2)}</div></div>`}).join('')||'<p class="text-slate-500 text-sm">No playbooks yet.</p>'}</div>`}
+function editPlaybook(id){const p=playbooks.find(x=>x.id===id);$('pbId').value=id;$('pbName').value=p.name;$('pbRules').value=p.rules;openModal('playbookModal')}
+$('playbookForm').onsubmit=async e=>{e.preventDefault();const row={user_id:user.id,name:$('pbName').value,rules:$('pbRules').value};
+const{error}=await($('pbId').value?sb.from('playbooks').update(row).eq('id',$('pbId').value):sb.from('playbooks').insert(row));
+if(error)alert(error.message);else{closeModal('playbookModal');loadAll()}};
+
+function groupSum(t,fn){const o={};t.forEach(x=>o[fn(x)]=(o[fn(x)]||0)+ +x.pnl);return o}
+function vAnalytics(){const t=filtered();$('views').innerHTML=`<div class="grid lg:grid-cols-2 gap-6">
+${[['byPair','Net P&L by Pair'],['byDay','Net P&L by Day'],['byPb','Net P&L by Playbook'],['breakdown','Win / Loss / BE'],['dd','Drawdown']]
+.map(x=>`<div class="card p-5"><h3 class="font-semibold text-white mb-3">${x[1]}</h3><div class="h-64"><canvas id="${x[0]}"></canvas></div></div>`).join('')}</div>`;
+let o=groupSum(t,x=>x.pair);makeChart('byPair','bar',Object.keys(o),Object.values(o));
+o=groupSum(t,x=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(x.trade_date+'T12:00').getDay()]);makeChart('byDay','bar',Object.keys(o),Object.values(o));
+o=groupSum(t,x=>x.playbook||'None');makeChart('byPb','bar',Object.keys(o),Object.values(o));
+const s=stats(t);makeChart('breakdown','bar',['Wins','Losses','BE'],[s.w.length,s.l.length,s.be.length]);
+let run=0,peak=0;makeChart('dd','line',t.map(x=>x.trade_date),t.map(x=>{run+= +x.pnl;peak=Math.max(peak,run);return run-peak}))}
+
+function vPayouts(){const paid=payouts.filter(p=>p.status==='Paid').reduce((s,p)=>s+ +p.amount,0);
+$('views').innerHTML=`<div class="flex justify-between"><h2 class="font-bold text-white">Payout Tracker</h2>
+<div class="card px-4 py-2"><div class="text-[10px] text-slate-500">TOTAL PAID</div><div class="mono font-bold text-emerald-400">${money(paid)}</div></div></div>
+<div class="grid xl:grid-cols-3 gap-5"><form id="payoutForm" class="card p-5 space-y-3"><h3 class="font-semibold text-white">Post a payout</h3>
+<input id="payFirm" required class="inp" placeholder="Prop firm"><input id="payAmount" type="number" step="any" required class="inp" placeholder="Amount">
+<input id="payDate" type="date" required class="inp" value="${new Date().toISOString().slice(0,10)}">
+<select id="payStatus" class="inp"><option>Requested</option><option>Processing</option><option>Paid</option><option>Rejected</option></select>
+<input id="payRef" class="inp" placeholder="Reference"><textarea id="payNotes" class="inp" placeholder="Notes"></textarea>
+<button class="btn w-full">Save Payout</button></form>
+<div class="card xl:col-span-2 divide-y divide-[#263147]">${payouts.map(p=>`<div class="p-4 flex justify-between text-xs">
+<div><div class="font-bold text-white">${esc(p.firm)}</div><div class="text-slate-400">${p.payout_date} • ${p.status} ${esc(p.reference||'')}</div><div class="text-slate-500">${esc(p.notes||'')}</div></div>
+<div class="text-right"><div class="mono font-bold text-emerald-400">${money(p.amount)}</div>
+<button class="text-indigo-400 mt-2 mr-3" onclick="editPayout(${p.id})">Edit</button><button class="text-rose-400 mt-2" onclick="delRow('payouts',${p.id})">Delete</button></div></div>`).join('')||'<p class="p-6 text-slate-500 text-sm">No payouts yet.</p>'}</div></div>`;
+$('payoutForm').onsubmit=async e=>{e.preventDefault();const row={user_id:user.id,firm:$('payFirm').value,amount:+$('payAmount').value,payout_date:$('payDate').value,status:$('payStatus').value,reference:$('payRef').value,notes:$('payNotes').value};
+const{error}=await(editingPayoutId?sb.from('payouts').update(row).eq('id',editingPayoutId):sb.from('payouts').insert(row));
+if(error)alert(error.message);else{editingPayoutId=null;loadAll()}}}
+function editPayout(id){const p=payouts.find(x=>x.id===id);editingPayoutId=id;$('payFirm').value=p.firm;$('payAmount').value=p.amount;$('payDate').value=p.payout_date;
+$('payStatus').value=p.status;$('payRef').value=p.reference||'';$('payNotes').value=p.notes||'';scrollTo({top:0,behavior:'smooth'})}
+
+function vThemes(){const colors=[['Indigo','#6366f1'],['Emerald','#10b981'],['Rose','#f43f5e'],['Amber','#f59e0b'],['Cyan','#06b6d4'],['Violet','#8b5cf6'],['Blue','#3b82f6'],['Pink','#ec4899'],['Lime','#84cc16'],['Orange','#f97316']];
+$('views').innerHTML=`<h2 class="font-bold text-white">Choose your theme</h2><div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
+${colors.map(c=>`<button class="card p-5 text-left" onclick="setTheme('${c[1]}')"><div class="w-10 h-10 rounded-full mb-3" style="background:${c[1]}"></div><div class="text-sm font-semibold text-white">${c[0]}</div><div class="text-xs mono text-slate-400">${c[1]}</div></button>`).join('')}</div>`}
+async function setTheme(c){currentTheme=c;applyTheme();await sb.from('user_settings').upsert({user_id:user.id,theme:c});renderAll()}
+
+function riskBanner(){const acc=accounts.find(a=>String(a.id)===$('fAccount').value),amt=Math.abs(+$('fAmount').value||0);
+if(!acc||!amt){$('riskBanner').innerHTML='';return}
+const net=trades.filter(t=>String(t.account_id)===String(acc.id)).reduce((s,t)=>s+ +t.pnl,0),buffer=+acc.max_loss+net;
+const today=new Date().toISOString().slice(0,10),todayPnl=trades.filter(t=>String(t.account_id)===String(acc.id)&&t.trade_date===today).reduce((s,t)=>s+ +t.pnl,0),dailyLeft=+acc.daily_loss+todayPnl;
+let msg=`Buffer: ${money(buffer)} • Daily left: ${money(dailyLeft)}`,cls='bg-emerald-500/10 border-emerald-500/40 text-emerald-300';
+if(amt>buffer){msg+=' • WARNING breach max loss';cls='bg-rose-500/10 border-rose-500/40 text-rose-300'}
+else if(amt>dailyLeft){msg+=' • WARNING breach daily loss';cls='bg-amber-500/10 border-amber-500/40 text-amber-300'}
+$('riskBanner').innerHTML=`<div class="border rounded-xl p-3 text-[11px] ${cls}">${msg}</div>`}
+function compress(file){return new Promise(res=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),sc=Math.min(1,900/img.width);
+c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};img.src=URL.createObjectURL(file)})}
+$('fShots').onchange=async e=>{shotData=[];$('shotPreview').innerHTML='<p class="text-xs text-slate-400 col-span-4">Uploading...</p>';
+for(const file of[...e.target.files].slice(0,5)){try{const path=`${user.id}/${Date.now()}-${file.name.replace(/\s+/g,'_')}`;
+const{error}=await sb.storage.from('screenshots').upload(path,file);if(error)throw error;
+shotData.push(sb.storage.from('screenshots').getPublicUrl(path).data.publicUrl)}catch{shotData.push(await compress(file))}}
+$('shotPreview').innerHTML=shotData.map(s=>`<img src="${s}" class="w-full h-16 object-cover rounded">`).join('')};
+function editTrade(id){const x=trades.find(t=>t.id===id);$('editId').value=id;$('fAccount').value=x.account_id||'';$('fPair').value=x.pair;$('fDate').value=x.trade_date;
+$('fDirection').value=x.direction;$('fResult').value=x.result;$('fAmount').value=Math.abs(x.pnl);$('fPlaybook').value=x.playbook||'None';$('fNotes').value=x.notes||'';
+shotData=x.screenshots||[];$('shotPreview').innerHTML=shotData.map(s=>`<img src="${s}" class="w-full h-16 object-cover rounded">`).join('');openModal('tradeModal');riskBanner()}
+$('tradeForm').onsubmit=async e=>{e.preventDefault();const amt=Math.abs(+$('fAmount').value||0),r=$('fResult').value;
+const row={user_id:user.id,account_id:$('fAccount').value||null,pair:$('fPair').value.trim().toUpperCase(),trade_date:$('fDate').value,direction:$('fDirection').value,
+result:r,pnl:r==='SL'?-amt:r==='BE'?0:amt,playbook:$('fPlaybook').value,notes:$('fNotes').value,screenshots:shotData};
+const{error}=await($('editId').value?sb.from('trades').update(row).eq('id',$('editId').value):sb.from('trades').insert(row));
+if(error)alert(error.message);else{closeModal('tradeModal');loadAll()}};
+async function delRow(table,id){if(!confirm('Delete this?'))return;const{error}=await sb.from(table).delete().eq('id',id);if(error)alert(error.message);else loadAll()}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+function exportCSV(){const rows=[['Date','Pair','Direction','Result','PnL','Playbook'],...filtered().map(t=>[t.trade_date,t.pair,t.direction,t.result,t.pnl,t.playbook])];
+download(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}),'tradex.csv')}
+function exportJSON(){download(new Blob([JSON.stringify({trades,accounts,playbooks,payouts,notes},null,2)],{type:'application/json'}),'tradex-backup.json')}
+async function restoreJSON(e){const data=JSON.parse(await e.target.files[0].text()),clean=rows=>(rows||[]).map(({id,created_at,...r})=>({...r,user_id:user.id}));
+if(data.accounts?.length)await sb.from('accounts').insert(clean(data.accounts));
+if(data.playbooks?.length)await sb.from('playbooks').insert(clean(data.playbooks));
+if(data.payouts?.length)await sb.from('payouts').insert(clean(data.payouts));
+if(data.trades?.length)await sb.from('trades').insert(clean(data.trades).map(t=>({...t,account_id:null})));
+for(const[date,note]of Object.entries(data.notes||{}))await sb.from('journal_notes').upsert({user_id:user.id,note_date:date,note},{onConflict:'user_id,note_date'});
+alert('Full backup restored');loadAll()}
+setMode('signin');loadSession();
+</script>
+</body></html>
