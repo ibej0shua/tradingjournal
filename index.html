@@ -986,10 +986,7 @@
                 const tx = db.transaction(storeName, 'readwrite');
                 tx.objectStore(storeName).put(value);
                 tx.oncomplete = () => {
-                    if (['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots', 'profiles'].includes(storeName)) {
-                        dbPut('meta', { key: 'journalModifiedAt', value: new Date().toISOString() }).catch(() => {});
-                        scheduleCloudSync();
-                    }
+                    if (['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots'].includes(storeName)) markJournalModified();
                     resolve(true);
                 };
                 tx.onerror = () => reject(tx.error);
@@ -1001,7 +998,10 @@
             return new Promise((resolve, reject) => {
                 const tx = db.transaction(storeName, 'readwrite');
                 tx.objectStore(storeName).delete(key);
-                tx.oncomplete = () => resolve(true);
+                tx.oncomplete = () => {
+                    if (['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots'].includes(storeName)) markJournalModified();
+                    resolve(true);
+                };
                 tx.onerror = () => reject(tx.error);
             });
         }
@@ -1011,9 +1011,24 @@
             return new Promise((resolve, reject) => {
                 const tx = db.transaction(storeName, 'readwrite');
                 tx.objectStore(storeName).clear();
-                tx.oncomplete = () => resolve(true);
+                tx.oncomplete = () => {
+                    if (['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots'].includes(storeName)) markJournalModified();
+                    resolve(true);
+                };
                 tx.onerror = () => reject(tx.error);
             });
+        }
+
+        async function markJournalModified() {
+            if (seedingDefaultData || restoringCloudSnapshot) return;
+            try {
+                await dbPut('meta', { key: 'journalModifiedAt', value: new Date().toISOString() });
+                await dbDelete('meta', 'journalSeededOnly');
+                scheduleCloudSync();
+            } catch (error) {
+                console.error('Could not record journal changes for cloud sync:', error);
+                updateSyncStatusBadge('Cloud Sync Needed');
+            }
         }
 
         async function requestPersistentStorage() {
@@ -1142,6 +1157,8 @@
         let accounts = [];
         let trades = [];
         let playbooks = [];
+        let seedingDefaultData = false;
+        let restoringCloudSnapshot = false;
         let dailyNotes = {};
         let selectedAccountId = 'ALL';
         let currentView = 'dashboard';
@@ -1177,54 +1194,71 @@
                 let dbProfiles = await dbGetAll('profiles');
                 let sessionMeta = await dbGet('meta', 'session');
                 let seededMeta = await dbGet('meta', 'seeded_v1');
+                const legacyMigratedMeta = await dbGet('meta', 'legacyMigrated_v1');
 
                 // Migrate legacy localStorage data into IndexedDB if present
-                const legacyAcc = readFirstLegacyJson(LEGACY_KEYS.accounts, null);
-                const legacyTrd = readFirstLegacyJson(LEGACY_KEYS.trades, null);
-                const legacyPb = readFirstLegacyJson(LEGACY_KEYS.playbooks, null);
-                const legacyNotes = readFirstLegacyJson(LEGACY_KEYS.notes, null);
-                const legacyProf = readFirstLegacyJson(LEGACY_KEYS.profiles, null);
-                const legacySess = readFirstLegacyJson(LEGACY_KEYS.session, null);
+                if (!legacyMigratedMeta) {
+                    const legacyAcc = readFirstLegacyJson(LEGACY_KEYS.accounts, null);
+                    const legacyTrd = readFirstLegacyJson(LEGACY_KEYS.trades, null);
+                    const legacyPb = readFirstLegacyJson(LEGACY_KEYS.playbooks, null);
+                    const legacyNotes = readFirstLegacyJson(LEGACY_KEYS.notes, null);
+                    const legacyProf = readFirstLegacyJson(LEGACY_KEYS.profiles, null);
+                    const legacySess = readFirstLegacyJson(LEGACY_KEYS.session, null);
 
-                if (!dbAccounts.length && Array.isArray(legacyAcc) && legacyAcc.length) {
-                    for (const a of legacyAcc) await dbPut('accounts', a);
-                    dbAccounts = legacyAcc;
-                }
-                if (!dbTrades.length && Array.isArray(legacyTrd) && legacyTrd.length) {
-                    for (const t of legacyTrd) {
-                        const copy = { ...t, screenshotIds: Array.isArray(t.screenshotIds) ? [...t.screenshotIds] : [] };
-                        if (Array.isArray(t.screenshots) && t.screenshots.length) {
-                            for (const imgSrc of t.screenshots) {
-                                if (typeof imgSrc === 'string' && imgSrc.startsWith('data:image')) {
-                                    const sid = await saveScreenshotBlob(dataUrlToBlob(imgSrc));
-                                    copy.screenshotIds.push(sid);
+                    if (!dbAccounts.length && Array.isArray(legacyAcc) && legacyAcc.length) {
+                        for (const a of legacyAcc) await dbPut('accounts', a);
+                        dbAccounts = legacyAcc;
+                    }
+                    if (!dbTrades.length && Array.isArray(legacyTrd) && legacyTrd.length) {
+                        for (const t of legacyTrd) {
+                            const copy = { ...t, screenshotIds: Array.isArray(t.screenshotIds) ? [...t.screenshotIds] : [] };
+                            if (Array.isArray(t.screenshots) && t.screenshots.length) {
+                                for (const imgSrc of t.screenshots) {
+                                    if (typeof imgSrc === 'string' && imgSrc.startsWith('data:image')) {
+                                        const sid = await saveScreenshotBlob(dataUrlToBlob(imgSrc));
+                                        copy.screenshotIds.push(sid);
+                                    }
                                 }
+                                delete copy.screenshots;
                             }
-                            delete copy.screenshots;
+                            await dbPut('trades', copy);
+                            dbTrades.push(copy);
                         }
-                        await dbPut('trades', copy);
-                        dbTrades.push(copy);
                     }
-                }
-                if (!dbPlaybooks.length && Array.isArray(legacyPb) && legacyPb.length) {
-                    for (const p of legacyPb) await dbPut('playbooks', p);
-                    dbPlaybooks = legacyPb;
-                }
-                if (!dbNotes.length && legacyNotes && typeof legacyNotes === 'object') {
-                    for (const [date, text] of Object.entries(legacyNotes)) {
-                        await dbPut('dailyNotes', { date, text });
-                        dbNotes.push({ date, text });
+                    if (!dbPlaybooks.length && Array.isArray(legacyPb) && legacyPb.length) {
+                        for (const p of legacyPb) await dbPut('playbooks', p);
+                        dbPlaybooks = legacyPb;
                     }
-                }
-                if (!dbProfiles.length && Array.isArray(legacyProf) && legacyProf.length) {
-                    for (const pr of legacyProf) {
-                        if (pr && pr.email) await dbPut('profiles', pr);
+                    if (!dbNotes.length && legacyNotes && typeof legacyNotes === 'object') {
+                        for (const [date, text] of Object.entries(legacyNotes)) {
+                            await dbPut('dailyNotes', { date, text });
+                            dbNotes.push({ date, text });
+                        }
                     }
-                    dbProfiles = legacyProf.filter(pr => pr && pr.email);
-                }
-                if (!sessionMeta && legacySess) {
-                    sessionMeta = { key: 'session', value: legacySess };
-                    await dbPut('meta', sessionMeta);
+                    if (!dbProfiles.length && Array.isArray(legacyProf) && legacyProf.length) {
+                        dbProfiles = legacyProf.filter(pr => pr && pr.email).map(pr => {
+                            const safeProfile = { ...pr };
+                            delete safeProfile.password;
+                            return safeProfile;
+                        });
+                        for (const profile of dbProfiles) {
+                            await dbPut('profiles', profile);
+                        }
+                        for (const key of LEGACY_KEYS.profiles) {
+                            try {
+                                localStorage.removeItem(key);
+                            } catch (error) {
+                                console.error('Could not remove legacy profile data:', error);
+                            }
+                        }
+                    }
+                    if (!sessionMeta && legacySess) {
+                        const safeSession = { ...legacySess };
+                        delete safeSession.password;
+                        sessionMeta = { key: 'session', value: safeSession };
+                        await dbPut('meta', sessionMeta);
+                    }
+                    await dbPut('meta', { key: 'legacyMigrated_v1', value: true });
                 }
 
                 // Seed defaults on fresh install
@@ -1232,10 +1266,16 @@
                     dbAccounts = [...DEFAULT_ACCOUNTS];
                     dbTrades = generateSampleTrades();
                     dbPlaybooks = [...DEFAULT_PLAYBOOKS];
-                    for (const a of dbAccounts) await dbPut('accounts', a);
-                    for (const t of dbTrades) await dbPut('trades', t);
-                    for (const p of dbPlaybooks) await dbPut('playbooks', p);
-                    await dbPut('meta', { key: 'seeded_v1', value: true });
+                    seedingDefaultData = true;
+                    try {
+                        for (const a of dbAccounts) await dbPut('accounts', a);
+                        for (const t of dbTrades) await dbPut('trades', t);
+                        for (const p of dbPlaybooks) await dbPut('playbooks', p);
+                        await dbPut('meta', { key: 'seeded_v1', value: true });
+                        await dbPut('meta', { key: 'journalSeededOnly', value: true });
+                    } finally {
+                        seedingDefaultData = false;
+                    }
                 } else {
                     if (!dbAccounts.length && !seededMeta) dbAccounts = [...DEFAULT_ACCOUNTS];
                     if (!dbPlaybooks.length && !seededMeta) dbPlaybooks = [...DEFAULT_PLAYBOOKS];
@@ -1248,8 +1288,20 @@
                 accounts = dbAccounts;
                 trades = dbTrades;
                 playbooks = dbPlaybooks;
-                profiles = dbProfiles;
+                profiles = [];
+                for (const profile of dbProfiles) {
+                    if (!profile?.email) continue;
+                    const safeProfile = { ...profile };
+                    delete safeProfile.password;
+                    if ('password' in profile) await dbPut('profiles', safeProfile);
+                    profiles.push(safeProfile);
+                }
                 currentUser = sessionMeta ? sessionMeta.value : null;
+                if (currentUser && typeof currentUser === 'object' && 'password' in currentUser) {
+                    currentUser = { ...currentUser };
+                    delete currentUser.password;
+                    await dbPut('meta', { key: 'session', value: currentUser });
+                }
                 dailyNotes = {};
                 dbNotes.forEach(n => { dailyNotes[n.date] = n.text || ''; });
             } catch (err) {
@@ -1281,14 +1333,24 @@
         async function savePlaybookToDB(pb) { await dbPut('playbooks', pb); }
         async function saveAccountToDB(acc) { await dbPut('accounts', acc); }
         async function saveDailyNoteToDB(date, text) { await dbPut('dailyNotes', { date, text }); }
-        async function saveProfileToDB(profile) { if (profile && profile.email) await dbPut('profiles', profile); }
+        async function saveProfileToDB(profile) {
+            if (!profile?.email) return;
+            const safeProfile = { ...profile };
+            delete safeProfile.password;
+            await dbPut('profiles', safeProfile);
+        }
         async function saveSessionToDB(user) {
-            if (user) await dbPut('meta', { key: 'session', value: user });
+            if (user) {
+                const safeSession = { ...user };
+                delete safeSession.password;
+                await dbPut('meta', { key: 'session', value: safeSession });
+            }
             else await dbDelete('meta', 'session');
         }
 
         let cloudSyncTimer = null;
         let cloudSyncInProgress = false;
+        let cloudSyncAccountReady = false;
 
         async function buildCloudSnapshot() {
             const allShots = await dbGetAll('screenshots');
@@ -1310,48 +1372,74 @@
                 trades: trades.map(({ _resolvedShots, ...trade }) => trade),
                 playbooks,
                 dailyNotes,
-                profiles,
                 screenshots: serializedShots
             };
         }
 
-        async function replaceLocalFromCloudSnapshot(payload) {
+        async function replaceLocalFromCloudSnapshot(payload, syncedAt) {
             if (!payload || payload.app !== 'ZellaCloneDB' || !Array.isArray(payload.trades)) {
                 throw new Error('Invalid cloud journal backup.');
             }
 
-            await dbClear('trades');
-            await dbClear('accounts');
-            await dbClear('playbooks');
-            await dbClear('dailyNotes');
-            await dbClear('screenshots');
+            restoringCloudSnapshot = true;
+            try {
+                await dbClear('trades');
+                await dbClear('accounts');
+                await dbClear('playbooks');
+                await dbClear('dailyNotes');
+                await dbClear('screenshots');
 
-            const restoredAccounts = Array.isArray(payload.accounts) && payload.accounts.length
-                ? payload.accounts : [...DEFAULT_ACCOUNTS];
-            const restoredPlaybooks = Array.isArray(payload.playbooks) && payload.playbooks.length
-                ? payload.playbooks : [...DEFAULT_PLAYBOOKS];
-            const restoredNotes = payload.dailyNotes && typeof payload.dailyNotes === 'object'
-                ? payload.dailyNotes : {};
+                const restoredAccounts = Array.isArray(payload.accounts) && payload.accounts.length
+                    ? payload.accounts : [...DEFAULT_ACCOUNTS];
+                const restoredPlaybooks = Array.isArray(payload.playbooks) && payload.playbooks.length
+                    ? payload.playbooks : [...DEFAULT_PLAYBOOKS];
+                const restoredNotes = payload.dailyNotes && typeof payload.dailyNotes === 'object'
+                    ? payload.dailyNotes : {};
 
-            if (Array.isArray(payload.screenshots)) {
-                for (const shot of payload.screenshots) {
-                    if (shot?.id && shot.dataUrl) {
-                        await dbPut('screenshots', {
-                            id: shot.id,
-                            blob: dataUrlToBlob(shot.dataUrl),
-                            createdAt: shot.createdAt || Date.now()
-                        });
+                if (Array.isArray(payload.screenshots)) {
+                    for (const shot of payload.screenshots) {
+                        if (shot?.id && shot.dataUrl) {
+                            await dbPut('screenshots', {
+                                id: shot.id,
+                                blob: dataUrlToBlob(shot.dataUrl),
+                                createdAt: shot.createdAt || Date.now()
+                            });
+                        }
                     }
                 }
+                for (const account of restoredAccounts) await saveAccountToDB(account);
+                for (const playbook of restoredPlaybooks) await savePlaybookToDB(playbook);
+                for (const [date, text] of Object.entries(restoredNotes)) await saveDailyNoteToDB(date, text);
+                for (const trade of payload.trades) {
+                    await saveTradeToDB({ ...trade, screenshotIds: Array.isArray(trade.screenshotIds) ? [...trade.screenshotIds] : [] });
+                }
+                await dbPut('meta', { key: 'seeded_v1', value: true });
+                await dbDelete('meta', 'journalSeededOnly');
+                await dbPut('meta', { key: 'journalModifiedAt', value: syncedAt || payload.exportedAt || new Date().toISOString() });
+                await dbPut('meta', { key: 'cloudLastSyncedAt', value: syncedAt || payload.exportedAt || new Date().toISOString() });
+            } finally {
+                restoringCloudSnapshot = false;
             }
-            for (const account of restoredAccounts) await saveAccountToDB(account);
-            for (const playbook of restoredPlaybooks) await savePlaybookToDB(playbook);
-            for (const [date, text] of Object.entries(restoredNotes)) await saveDailyNoteToDB(date, text);
-            for (const trade of payload.trades) {
-                await saveTradeToDB({ ...trade, screenshotIds: Array.isArray(trade.screenshotIds) ? [...trade.screenshotIds] : [] });
+            await loadAllData();
+            populateAccountSelectors();
+            renderCurrentView();
+        }
+
+        async function clearLocalJournalForAccount(userId) {
+            restoringCloudSnapshot = true;
+            try {
+                for (const store of ['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots']) {
+                    await dbClear(store);
+                }
+                for (const key of ['journalModifiedAt', 'cloudLastSyncedAt', 'legacyJournalOwnerEmail', 'journalSeededOnly']) {
+                    await dbDelete('meta', key);
+                }
+                await dbPut('meta', { key: 'seeded_v1', value: true });
+                await dbPut('meta', { key: 'journalSeededOnly', value: true });
+                await dbPut('meta', { key: 'cloudOwnerId', value: userId });
+            } finally {
+                restoringCloudSnapshot = false;
             }
-            await dbPut('meta', { key: 'seeded_v1', value: true });
-            await dbPut('meta', { key: 'cloudLastSyncedAt', value: payload.exportedAt || new Date().toISOString() });
             await loadAllData();
             populateAccountSelectors();
             renderCurrentView();
@@ -1363,13 +1451,14 @@
             return data?.user || null;
         }
 
-        async function pushCloudJournal() {
+        async function pushCloudJournal(force = false) {
+            if (!force && !cloudSyncAccountReady) return false;
             if (cloudSyncInProgress) {
                 scheduleCloudSync(1000);
-                return;
+                return false;
             }
             const user = await getSupabaseUser();
-            if (!user) return;
+            if (!user) return false;
 
             cloudSyncInProgress = true;
             updateSyncStatusBadge('Cloud Syncing...');
@@ -1385,20 +1474,43 @@
                     }, { onConflict: 'user_id' });
                 if (error) throw error;
                 await dbPut('meta', { key: 'cloudLastSyncedAt', value: updatedAt });
+                await dbPut('meta', { key: 'journalModifiedAt', value: updatedAt });
+                await dbDelete('meta', 'journalSeededOnly');
                 updateSyncStatusBadge('Cloud Synced');
+                return true;
             } catch (error) {
                 console.error('Cloud sync failed:', error);
                 updateSyncStatusBadge('Cloud Sync Needed');
+                return false;
             } finally {
                 cloudSyncInProgress = false;
             }
         }
 
-        async function pullCloudJournal() {
+        async function pullCloudJournal(previousLocalEmail = currentUser?.email) {
             const user = await getSupabaseUser();
-            if (!user) return;
+            if (!user) return false;
+            cloudSyncAccountReady = false;
             updateSyncStatusBadge('Checking Cloud...');
             try {
+                const ownerMeta = await dbGet('meta', 'cloudOwnerId');
+                const legacyOwnerMeta = await dbGet('meta', 'legacyJournalOwnerEmail');
+                const singleSavedProfileEmail = profiles.length === 1 ? profiles[0].email : '';
+                const previousEmail = (previousLocalEmail || legacyOwnerMeta?.value || singleSavedProfileEmail || '').trim().toLowerCase();
+                const accountChanged = (ownerMeta && ownerMeta.value !== user.id) ||
+                    (!ownerMeta && previousEmail && previousEmail !== user.email.toLowerCase());
+                if (accountChanged) {
+                    await clearLocalJournalForAccount(user.id);
+                } else if (!ownerMeta && !previousEmail) {
+                    const seededOnly = await dbGet('meta', 'journalSeededOnly');
+                    const hasLocalJournal = trades.length || accounts.length || playbooks.length ||
+                        Object.keys(dailyNotes).length || (await dbGetAll('screenshots')).length;
+                    if (hasLocalJournal && !seededOnly?.value) {
+                        updateSyncStatusBadge('Verify Journal Owner');
+                        return false;
+                    }
+                }
+
                 const { data, error } = await supabase
                     .from('journal_backups')
                     .select('payload, updated_at')
@@ -1407,27 +1519,45 @@
                 if (error) throw error;
 
                 if (!data) {
-                    await pushCloudJournal();
-                    return;
+                    const synced = await pushCloudJournal(true);
+                    if (synced) {
+                        await dbPut('meta', { key: 'cloudOwnerId', value: user.id });
+                        await dbDelete('meta', 'legacyJournalOwnerEmail');
+                        cloudSyncAccountReady = true;
+                    }
+                    return synced;
                 }
 
                 const localModified = await dbGet('meta', 'journalModifiedAt');
+                const seededOnly = await dbGet('meta', 'journalSeededOnly');
                 const localModifiedAt = localModified?.value ? new Date(localModified.value).getTime() : 0;
                 const cloudUpdatedAt = new Date(data.updated_at).getTime();
-                if (!localModifiedAt || cloudUpdatedAt > localModifiedAt) {
+                if (seededOnly?.value || (localModifiedAt && cloudUpdatedAt > localModifiedAt)) {
                     const snapshot = JSON.parse(data.payload);
-                    await replaceLocalFromCloudSnapshot(snapshot);
+                    await replaceLocalFromCloudSnapshot(snapshot, data.updated_at);
+                    await dbPut('meta', { key: 'cloudOwnerId', value: user.id });
+                    await dbDelete('meta', 'legacyJournalOwnerEmail');
+                    cloudSyncAccountReady = true;
                     updateSyncStatusBadge('Cloud Synced');
                 } else {
-                    await pushCloudJournal();
+                    const synced = await pushCloudJournal(true);
+                    if (synced) {
+                        await dbPut('meta', { key: 'cloudOwnerId', value: user.id });
+                        await dbDelete('meta', 'legacyJournalOwnerEmail');
+                        cloudSyncAccountReady = true;
+                    }
+                    return synced;
                 }
+                return true;
             } catch (error) {
                 console.error('Cloud sync failed:', error);
                 updateSyncStatusBadge('Cloud Sync Needed');
+                return false;
             }
         }
 
         function scheduleCloudSync(delay = 1200) {
+            if (!cloudSyncAccountReady) return;
             if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
             cloudSyncTimer = setTimeout(() => {
                 pushCloudJournal();
@@ -1437,12 +1567,20 @@
         async function initCloudSync() {
             const user = await getSupabaseUser();
             if (!user) {
+                cloudSyncAccountReady = false;
                 updateSyncStatusBadge('Local Only');
                 return;
             }
-            await pullCloudJournal();
+            await pullCloudJournal(currentUser?.email);
             supabase.auth.onAuthStateChange((event) => {
-                if (event === 'SIGNED_OUT') updateSyncStatusBadge('Local Only');
+                if (event === 'SIGNED_OUT') {
+                    cloudSyncAccountReady = false;
+                    updateSyncStatusBadge('Local Only');
+                }
+            });
+            window.addEventListener('online', () => {
+                if (cloudSyncAccountReady) scheduleCloudSync(0);
+                else pullCloudJournal(currentUser?.email);
             });
         }
 
@@ -1509,8 +1647,27 @@
 
         async function signOutUser() {
             if (typeof supabase !== 'undefined' && supabase.auth) {
-                await supabase.auth.signOut();
+                if (await getSupabaseUser()) {
+                    if (cloudSyncAccountReady) {
+                        const synced = await pushCloudJournal();
+                        if (!synced) {
+                            showToast('Could not sync this journal. You are still signed in so your changes stay safe.');
+                            return;
+                        }
+                    } else {
+                        showToast('Cloud sync is not ready. Your journal will remain saved on this device.');
+                    }
+                    const { error } = await supabase.auth.signOut();
+                    if (error) {
+                        showToast(error.message || 'Could not sign out.');
+                        return;
+                    }
+                }
             }
+            if (currentUser?.email && !(await dbGet('meta', 'cloudOwnerId'))) {
+                await dbPut('meta', { key: 'legacyJournalOwnerEmail', value: currentUser.email.toLowerCase() });
+            }
+            cloudSyncAccountReady = false;
             currentUser = null;
             await saveSessionToDB(null);
             applyAuthUI();
@@ -1518,20 +1675,39 @@
             showToast('Signed out of vault.');
         }
 
+        function selectSavedProfileEmail(email) {
+            document.getElementById('loginEmail').value = email;
+            setAuthTab('signin');
+            document.getElementById('loginPassword').focus();
+        }
+
         function renderSavedProfiles() {
             const sec = document.getElementById('savedProfilesSection');
             const list = document.getElementById('savedProfilesList');
             if (!profiles.length) { sec.classList.add('hidden'); return; }
             sec.classList.remove('hidden');
-            list.innerHTML = profiles.map(p => `
-                <button type="button" onclick='completeLogin(${JSON.stringify({ name: p.name, handle: p.handle, email: p.email, role: p.role || "Trader" })})'
-                    class="w-full flex items-center justify-between p-2.5 rounded-xl bg-[#0b0f19] hover:bg-[#1c263b] border border-[#263147] text-left transition-colors cursor-pointer">
-                    <div class="min-w-0">
-                        <div class="text-xs font-semibold text-white truncate">${esc(p.name)} <span class="text-indigo-400 font-mono">${esc(p.handle || '')}</span></div>
-                        <div class="text-[10px] text-slate-500 truncate">${esc(p.email)}</div>
-                    </div>
-                    <span class="text-[10px] font-semibold text-indigo-400 shrink-0 ml-2">Open →</span>
-                </button>`).join('');
+            list.replaceChildren(...profiles.map(p => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'w-full flex items-center justify-between p-2.5 rounded-xl bg-[#0b0f19] hover:bg-[#1c263b] border border-[#263147] text-left transition-colors cursor-pointer';
+                button.addEventListener('click', () => selectSavedProfileEmail(p.email));
+
+                const details = document.createElement('div');
+                details.className = 'min-w-0';
+                const name = document.createElement('div');
+                name.className = 'text-xs font-semibold text-white truncate';
+                name.textContent = `${p.name || 'Trader'} ${p.handle || ''}`;
+                const email = document.createElement('div');
+                email.className = 'text-[10px] text-slate-500 truncate';
+                email.textContent = p.email;
+                details.append(name, email);
+
+                const action = document.createElement('span');
+                action.className = 'text-[10px] font-semibold text-indigo-400 shrink-0 ml-2';
+                action.textContent = 'Sign in';
+                button.append(details, action);
+                return button;
+            }));
         }
 
         function applyAuthUI() {
@@ -2915,6 +3091,7 @@
                 const nameInput = document.getElementById('loginName').value.trim();
                 const handleInput = document.getElementById('loginHandle').value.trim();
                 const pwInput = document.getElementById('loginPassword').value;
+                const previousLocalEmail = currentUser?.email || (profiles.length === 1 ? profiles[0].email : '');
                 if (!pwInput) {
                     showToast('Enter your password.');
                     return;
@@ -2952,7 +3129,7 @@
                     }
 
                     await completeLogin({ name: derivedName, handle: derivedHandle, email, role: 'Trader' });
-                    await pullCloudJournal();
+                    await pullCloudJournal(previousLocalEmail);
                     showToast('Email account created.');
                     return;
                 }
@@ -2970,7 +3147,7 @@
                     email,
                     role: 'Trader'
                 });
-                await pullCloudJournal();
+                await pullCloudJournal(previousLocalEmail);
                 showToast('Signed in successfully.');
             });
 
