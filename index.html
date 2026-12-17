@@ -985,7 +985,13 @@
             return new Promise((resolve, reject) => {
                 const tx = db.transaction(storeName, 'readwrite');
                 tx.objectStore(storeName).put(value);
-                tx.oncomplete = () => resolve(true);
+                tx.oncomplete = () => {
+                    if (['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots', 'profiles'].includes(storeName)) {
+                        dbPut('meta', { key: 'journalModifiedAt', value: new Date().toISOString() }).catch(() => {});
+                        scheduleCloudSync();
+                    }
+                    resolve(true);
+                };
                 tx.onerror = () => reject(tx.error);
             });
         }
@@ -1279,6 +1285,165 @@
         async function saveSessionToDB(user) {
             if (user) await dbPut('meta', { key: 'session', value: user });
             else await dbDelete('meta', 'session');
+        }
+
+        let cloudSyncTimer = null;
+        let cloudSyncInProgress = false;
+
+        async function buildCloudSnapshot() {
+            const allShots = await dbGetAll('screenshots');
+            const serializedShots = [];
+            for (const shot of allShots) {
+                if (shot.blob instanceof Blob) {
+                    serializedShots.push({
+                        id: shot.id,
+                        dataUrl: await blobToDataUrl(shot.blob),
+                        createdAt: shot.createdAt || Date.now()
+                    });
+                }
+            }
+            return {
+                app: 'ZellaCloneDB',
+                version: DB_VERSION,
+                exportedAt: new Date().toISOString(),
+                accounts,
+                trades: trades.map(({ _resolvedShots, ...trade }) => trade),
+                playbooks,
+                dailyNotes,
+                profiles,
+                screenshots: serializedShots
+            };
+        }
+
+        async function replaceLocalFromCloudSnapshot(payload) {
+            if (!payload || payload.app !== 'ZellaCloneDB' || !Array.isArray(payload.trades)) {
+                throw new Error('Invalid cloud journal backup.');
+            }
+
+            await dbClear('trades');
+            await dbClear('accounts');
+            await dbClear('playbooks');
+            await dbClear('dailyNotes');
+            await dbClear('screenshots');
+
+            const restoredAccounts = Array.isArray(payload.accounts) && payload.accounts.length
+                ? payload.accounts : [...DEFAULT_ACCOUNTS];
+            const restoredPlaybooks = Array.isArray(payload.playbooks) && payload.playbooks.length
+                ? payload.playbooks : [...DEFAULT_PLAYBOOKS];
+            const restoredNotes = payload.dailyNotes && typeof payload.dailyNotes === 'object'
+                ? payload.dailyNotes : {};
+
+            if (Array.isArray(payload.screenshots)) {
+                for (const shot of payload.screenshots) {
+                    if (shot?.id && shot.dataUrl) {
+                        await dbPut('screenshots', {
+                            id: shot.id,
+                            blob: dataUrlToBlob(shot.dataUrl),
+                            createdAt: shot.createdAt || Date.now()
+                        });
+                    }
+                }
+            }
+            for (const account of restoredAccounts) await saveAccountToDB(account);
+            for (const playbook of restoredPlaybooks) await savePlaybookToDB(playbook);
+            for (const [date, text] of Object.entries(restoredNotes)) await saveDailyNoteToDB(date, text);
+            for (const trade of payload.trades) {
+                await saveTradeToDB({ ...trade, screenshotIds: Array.isArray(trade.screenshotIds) ? [...trade.screenshotIds] : [] });
+            }
+            await dbPut('meta', { key: 'seeded_v1', value: true });
+            await dbPut('meta', { key: 'cloudLastSyncedAt', value: payload.exportedAt || new Date().toISOString() });
+            await loadAllData();
+            populateAccountSelectors();
+            renderCurrentView();
+        }
+
+        async function getSupabaseUser() {
+            if (typeof supabase === 'undefined' || !supabase.auth) return null;
+            const { data } = await supabase.auth.getUser();
+            return data?.user || null;
+        }
+
+        async function pushCloudJournal() {
+            if (cloudSyncInProgress) {
+                scheduleCloudSync(1000);
+                return;
+            }
+            const user = await getSupabaseUser();
+            if (!user) return;
+
+            cloudSyncInProgress = true;
+            updateSyncStatusBadge('Cloud Syncing...');
+            try {
+                const snapshot = await buildCloudSnapshot();
+                const updatedAt = new Date().toISOString();
+                const { error } = await supabase
+                    .from('journal_backups')
+                    .upsert({
+                        user_id: user.id,
+                        payload: JSON.stringify(snapshot),
+                        updated_at: updatedAt
+                    }, { onConflict: 'user_id' });
+                if (error) throw error;
+                await dbPut('meta', { key: 'cloudLastSyncedAt', value: updatedAt });
+                updateSyncStatusBadge('Cloud Synced');
+            } catch (error) {
+                console.error('Cloud sync failed:', error);
+                updateSyncStatusBadge('Cloud Sync Needed');
+            } finally {
+                cloudSyncInProgress = false;
+            }
+        }
+
+        async function pullCloudJournal() {
+            const user = await getSupabaseUser();
+            if (!user) return;
+            updateSyncStatusBadge('Checking Cloud...');
+            try {
+                const { data, error } = await supabase
+                    .from('journal_backups')
+                    .select('payload, updated_at')
+                    .eq('user_id', user.id)
+                    .maybeSingle();
+                if (error) throw error;
+
+                if (!data) {
+                    await pushCloudJournal();
+                    return;
+                }
+
+                const localModified = await dbGet('meta', 'journalModifiedAt');
+                const localModifiedAt = localModified?.value ? new Date(localModified.value).getTime() : 0;
+                const cloudUpdatedAt = new Date(data.updated_at).getTime();
+                if (!localModifiedAt || cloudUpdatedAt > localModifiedAt) {
+                    const snapshot = JSON.parse(data.payload);
+                    await replaceLocalFromCloudSnapshot(snapshot);
+                    updateSyncStatusBadge('Cloud Synced');
+                } else {
+                    await pushCloudJournal();
+                }
+            } catch (error) {
+                console.error('Cloud sync failed:', error);
+                updateSyncStatusBadge('Cloud Sync Needed');
+            }
+        }
+
+        function scheduleCloudSync(delay = 1200) {
+            if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+            cloudSyncTimer = setTimeout(() => {
+                pushCloudJournal();
+            }, delay);
+        }
+
+        async function initCloudSync() {
+            const user = await getSupabaseUser();
+            if (!user) {
+                updateSyncStatusBadge('Local Only');
+                return;
+            }
+            await pullCloudJournal();
+            supabase.auth.onAuthStateChange((event) => {
+                if (event === 'SIGNED_OUT') updateSyncStatusBadge('Local Only');
+            });
         }
 
         // ============================================================
@@ -2666,6 +2831,7 @@
             applyAuthUI();
             populateAccountSelectors();
             renderDashboard();
+            initCloudSync();
 
             // Auth tabs
             document.querySelectorAll('.auth-tab').forEach(btn => {
@@ -2786,6 +2952,7 @@
                     }
 
                     await completeLogin({ name: derivedName, handle: derivedHandle, email, role: 'Trader' });
+                    await pullCloudJournal();
                     showToast('Email account created.');
                     return;
                 }
@@ -2803,6 +2970,7 @@
                     email,
                     role: 'Trader'
                 });
+                await pullCloudJournal();
                 showToast('Signed in successfully.');
             });
 
