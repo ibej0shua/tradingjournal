@@ -2862,5 +2862,14 @@
             document.getElementById('lightboxModal').addEventListener('click', e => { if (e.target.id === 'lightboxModal') closeLightbox(); });
         });
     </script>
+    <script>
+document.getElementById('tradeForm').addEventListener('submit', async (e) => {
+e.preventDefault();
+const symbol = e.target.Syml.value;
+await supabase
+.from('trades')
+.insert([{ symbol: symbol }]);
+});
+   </script>     
 </body>
 </html>
