@@ -5,7 +5,7 @@
    
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ZellaClone — Dark-Mode Trading Journal</title>
+    <title>TRADEX — Trading Journal</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & JetBrains Mono -->
@@ -80,6 +80,47 @@
             background-color: #6366f1;
             color: #ffffff;
         }
+        .theme-swatch {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .theme-swatch[aria-pressed="true"] {
+            box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px var(--swatch-color);
+            transform: translateY(-2px);
+        }
+        html[data-accent] [class*="text-indigo-"],
+        html[data-accent] [class*="text-violet-"] {
+            color: var(--brand-accent) !important;
+        }
+        html[data-accent] [class~="bg-indigo-500"],
+        html[data-accent] [class~="bg-indigo-600"],
+        html[data-accent] [class~="bg-violet-500"],
+        html[data-accent] [class~="bg-violet-600"] {
+            background-color: var(--brand-accent) !important;
+        }
+        html[data-accent] [class*="bg-indigo-500/10"],
+        html[data-accent] [class*="bg-violet-500/10"] {
+            background-color: color-mix(in srgb, var(--brand-accent) 10%, transparent) !important;
+        }
+        html[data-accent] [class*="bg-indigo-500/15"],
+        html[data-accent] [class*="bg-violet-500/15"] {
+            background-color: color-mix(in srgb, var(--brand-accent) 15%, transparent) !important;
+        }
+        html[data-accent] [class*="border-indigo-"],
+        html[data-accent] [class*="border-violet-"] {
+            border-color: var(--brand-accent) !important;
+        }
+        html[data-accent] [class*="focus:border-indigo-"]:focus,
+        html[data-accent] [class*="focus:border-violet-"]:focus {
+            border-color: var(--brand-accent) !important;
+        }
+        html[data-accent] [class*="hover:border-indigo-"]:hover,
+        html[data-accent] [class*="hover:border-violet-"]:hover {
+            border-color: var(--brand-accent) !important;
+        }
+        html[data-accent] [class*="from-[#6366f1]"],
+        html[data-accent] [class*="to-[#7c3aed]"] {
+            background-image: linear-gradient(90deg, var(--brand-accent), var(--brand-accent-strong)) !important;
+        }
     </style>
 </head>
 <body class="min-h-screen flex bg-[#0f172a] text-slate-200 antialiased overflow-x-hidden">
@@ -93,8 +134,8 @@
                         <i data-lucide="zap" class="w-5 h-5 text-white fill-white/25"></i>
                     </div>
                     <div>
-                        <h2 class="text-lg font-extrabold tracking-tight text-white">Zella<span class="text-[#818cf8]">Clone</span></h2>
-                        <p class="text-[11px] text-slate-400">Funded & Eval Risk Journal</p>
+                        <h2 class="text-lg font-black tracking-[0.16em] text-white">TRA<span class="text-[#818cf8]">DEX</span></h2>
+                        <p class="text-[11px] text-slate-400">Your trading journal</p>
                     </div>
                 </div>
                 <span class="text-[10px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Vault Access</span>
@@ -131,7 +172,7 @@
 
                     <div>
                         <label class="block text-xs font-medium text-slate-400 mb-1">Email Address</label>
-                        <input id="loginEmail" type="email" required placeholder="trader@zellaclone.io"
+                        <input id="loginEmail" type="email" autocomplete="email" required placeholder="you@example.com"
                             class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
                     </div>
 
@@ -201,7 +242,7 @@
                     <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-[#6366f1] to-[#7c3aed] flex items-center justify-center shadow-lg shadow-indigo-500/30">
                         <i data-lucide="zap" class="w-4 h-4 text-white fill-white/25"></i>
                     </div>
-                    <span class="font-bold text-lg tracking-tight text-white">Zella<span class="text-[#818cf8]">Clone</span></span>
+                    <span class="font-black text-lg tracking-[0.16em] text-white">TRA<span class="text-[#818cf8]">DEX</span></span>
                 </div>
                 <button id="closeSidebarBtn" class="lg:hidden text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5 cursor-pointer">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -243,6 +284,14 @@
                     <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
                     <span>Reports / Analytics</span>
                 </button>
+                <button data-view="payouts" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-r-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="banknote" class="w-4 h-4"></i>
+                    <span>Payouts</span>
+                </button>
+                <button data-view="themes" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-r-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="palette" class="w-4 h-4"></i>
+                    <span>Themes</span>
+                </button>
             </nav>
 
             <!-- Backup / Restore / Export & Profile Footer -->
@@ -267,12 +316,12 @@
                     </div>
                     <div class="min-w-0 flex-1">
                         <div id="userDisplayName" class="text-xs font-semibold text-white truncate">Trader</div>
-                        <div id="sidebarBalance" class="text-[11px] font-mono text-emerald-400 truncate">$100,000.00</div>
+                        <div id="sidebarBalance" class="text-[11px] font-mono text-emerald-400 truncate">$0.00</div>
                     </div>
                     <button onclick="signOutUser()" title="Sign Out / Switch Vault" class="text-slate-400 hover:text-amber-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer">
                         <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
                     </button>
-                    <button onclick="confirmResetData()" title="Reset demo data" class="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer">
+                    <button onclick="confirmResetData()" title="Clear journal data" class="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer">
                         <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
@@ -602,6 +651,88 @@
                     </div>
                 </section>
 
+                <section id="view-payouts" class="hidden space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-white">Payout Tracker</h2>
+                            <p class="text-xs text-slate-400">Record payout requests and payments from your trading accounts.</p>
+                        </div>
+                        <div class="rounded-xl border border-[#263147] bg-[#161e2e] px-4 py-2">
+                            <div class="text-[10px] uppercase tracking-wider text-slate-500">Total paid</div>
+                            <div id="payoutsTotalPaid" class="text-lg font-bold font-mono text-emerald-400">$0.00</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+                        <form id="payoutForm" class="xl:col-span-1 bg-[#161e2e] border border-[#263147] rounded-2xl p-5 space-y-3">
+                            <h3 class="text-sm font-semibold text-white">Post a payout</h3>
+                            <div>
+                                <label for="payoutFirm" class="block text-xs font-medium text-slate-400 mb-1">Prop firm / source</label>
+                                <input id="payoutFirm" type="text" required maxlength="80" placeholder="e.g. Funding firm"
+                                    class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                            </div>
+                            <div>
+                                <label for="payoutAccount" class="block text-xs font-medium text-slate-400 mb-1">Journal account</label>
+                                <select id="payoutAccount" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                                    <option value="">No account linked</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label for="payoutAmount" class="block text-xs font-medium text-slate-400 mb-1">Amount</label>
+                                    <input id="payoutAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"
+                                        class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="payoutDate" class="block text-xs font-medium text-slate-400 mb-1">Date</label>
+                                    <input id="payoutDate" type="date" required
+                                        class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="payoutStatus" class="block text-xs font-medium text-slate-400 mb-1">Status</label>
+                                <select id="payoutStatus" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                                    <option value="Requested">Requested</option>
+                                    <option value="Processing">Processing</option>
+                                    <option value="Paid">Paid</option>
+                                    <option value="Rejected">Rejected</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="payoutReference" class="block text-xs font-medium text-slate-400 mb-1">Payment reference (optional)</label>
+                                <input id="payoutReference" type="text" maxlength="120" placeholder="Transaction ID"
+                                    class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                            </div>
+                            <div>
+                                <label for="payoutNotes" class="block text-xs font-medium text-slate-400 mb-1">Notes (optional)</label>
+                                <textarea id="payoutNotes" rows="2" maxlength="500" placeholder="Add a note"
+                                    class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+                            </div>
+                            <div>
+                                <label for="payoutScreenshots" class="block text-xs font-medium text-slate-400 mb-1">Payout proof screenshots</label>
+                                <input id="payoutScreenshots" type="file" accept="image/*" multiple
+                                    class="w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-[#0b0f19] file:px-3 file:py-2 file:text-xs file:text-slate-200">
+                                <p class="mt-1 text-[10px] text-slate-500">Attach up to 5 images. They are compressed and kept with this payout.</p>
+                                <div id="payoutScreenshotPreview" class="grid grid-cols-5 gap-2 mt-2"></div>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#7c3aed] text-white text-xs font-semibold cursor-pointer">Save payout</button>
+                        </form>
+                        <div class="xl:col-span-2 bg-[#161e2e] border border-[#263147] rounded-2xl overflow-hidden">
+                            <div class="px-5 py-4 border-b border-[#263147]">
+                                <h3 class="text-sm font-semibold text-white">Payout history</h3>
+                            </div>
+                            <div id="payoutsList" class="divide-y divide-[#263147]"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="view-themes" class="hidden space-y-5">
+                    <div>
+                        <h2 class="text-base font-semibold text-white">Choose your theme</h2>
+                        <p class="text-xs text-slate-400">Pick an accent color. Your choice is saved with your journal and syncs to your other devices.</p>
+                    </div>
+                    <div id="themePalette" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4"></div>
+                </section>
+
             </main>
         </div>
     </div>
@@ -850,7 +981,7 @@
         // STORAGE KEYS, INDEXEDDB ENGINE ("ZellaCloneDB") & SEED DATA
         // ============================================================
         const DB_NAME = 'ZellaCloneDB';
-        const DB_VERSION = 1;
+        const DB_VERSION = 2;
 
         const LEGACY_KEYS = {
             trades: ['zellaclone_v3_trades', 'zellaclone_v2_trades'],
@@ -918,6 +1049,45 @@
             }
         ];
 
+        const LEGACY_DEMO_TRADE_IDS = new Set(Array.from({ length: 18 }, (_, i) => `s${i + 1}`));
+        const LEGACY_DEMO_ACCOUNT_IDS = new Set(DEFAULT_ACCOUNTS.map(account => account.id));
+        const LEGACY_DEMO_PLAYBOOK_IDS = new Set(DEFAULT_PLAYBOOKS.map(playbook => playbook.id));
+        const ACCENT_THEMES = [
+            { id: 'indigo', name: 'Indigo', color: '#6366f1', strong: '#7c3aed' },
+            { id: 'ocean', name: 'Ocean Blue', color: '#0ea5e9', strong: '#2563eb' },
+            { id: 'emerald', name: 'Emerald', color: '#10b981', strong: '#059669' },
+            { id: 'teal', name: 'Teal', color: '#14b8a6', strong: '#0f766e' },
+            { id: 'cyan', name: 'Cyan', color: '#06b6d4', strong: '#0891b2' },
+            { id: 'violet', name: 'Violet', color: '#a855f7', strong: '#7e22ce' },
+            { id: 'rose', name: 'Rose', color: '#f43f5e', strong: '#e11d48' },
+            { id: 'pink', name: 'Pink', color: '#ec4899', strong: '#be185d' },
+            { id: 'amber', name: 'Amber', color: '#f59e0b', strong: '#d97706' },
+            { id: 'orange', name: 'Orange', color: '#f97316', strong: '#ea580c' }
+        ];
+
+        function removeLegacyDemoData(source) {
+            const cleaned = { ...source };
+            const originalTrades = Array.isArray(source.trades) ? source.trades : [];
+            cleaned.trades = originalTrades.filter(trade => !LEGACY_DEMO_TRADE_IDS.has(trade.id));
+            const accountIdsInUse = new Set([
+                ...cleaned.trades.map(trade => trade.accountId),
+                ...(Array.isArray(source.payouts) ? source.payouts.map(payout => payout.accountId) : [])
+            ].filter(Boolean));
+            cleaned.accounts = (Array.isArray(source.accounts) ? source.accounts : []).filter(account =>
+                !LEGACY_DEMO_ACCOUNT_IDS.has(account.id) || accountIdsInUse.has(account.id)
+            );
+            const playbookNamesInUse = new Set(cleaned.trades.map(trade => trade.playbook).filter(Boolean));
+            cleaned.playbooks = (Array.isArray(source.playbooks) ? source.playbooks : []).filter(playbook =>
+                !LEGACY_DEMO_PLAYBOOK_IDS.has(playbook.id) || playbookNamesInUse.has(playbook.name)
+            );
+            return {
+                data: cleaned,
+                changed: cleaned.trades.length !== originalTrades.length ||
+                    cleaned.accounts.length !== (Array.isArray(source.accounts) ? source.accounts.length : 0) ||
+                    cleaned.playbooks.length !== (Array.isArray(source.playbooks) ? source.playbooks.length : 0)
+            };
+        }
+
         let journalDbPromise = null;
         const activeObjectUrls = new Set();
 
@@ -950,6 +1120,7 @@
                     if (!db.objectStoreNames.contains('profiles')) db.createObjectStore('profiles', { keyPath: 'email' });
                     if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
                     if (!db.objectStoreNames.contains('screenshots')) db.createObjectStore('screenshots', { keyPath: 'id' });
+                    if (!db.objectStoreNames.contains('payouts')) db.createObjectStore('payouts', { keyPath: 'id' });
                 };
                 req.onsuccess = () => resolve(req.result);
                 req.onerror = () => {
@@ -986,7 +1157,7 @@
                 const tx = db.transaction(storeName, 'readwrite');
                 tx.objectStore(storeName).put(value);
                 tx.oncomplete = () => {
-                    if (['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots'].includes(storeName)) markJournalModified();
+                    if (['trades', 'accounts', 'playbooks', 'payouts', 'dailyNotes', 'screenshots'].includes(storeName)) markJournalModified();
                     resolve(true);
                 };
                 tx.onerror = () => reject(tx.error);
@@ -999,7 +1170,7 @@
                 const tx = db.transaction(storeName, 'readwrite');
                 tx.objectStore(storeName).delete(key);
                 tx.oncomplete = () => {
-                    if (['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots'].includes(storeName)) markJournalModified();
+                    if (['trades', 'accounts', 'playbooks', 'payouts', 'dailyNotes', 'screenshots'].includes(storeName)) markJournalModified();
                     resolve(true);
                 };
                 tx.onerror = () => reject(tx.error);
@@ -1012,7 +1183,7 @@
                 const tx = db.transaction(storeName, 'readwrite');
                 tx.objectStore(storeName).clear();
                 tx.oncomplete = () => {
-                    if (['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots'].includes(storeName)) markJournalModified();
+                    if (['trades', 'accounts', 'playbooks', 'payouts', 'dailyNotes', 'screenshots'].includes(storeName)) markJournalModified();
                     resolve(true);
                 };
                 tx.onerror = () => reject(tx.error);
@@ -1157,6 +1328,8 @@
         let accounts = [];
         let trades = [];
         let playbooks = [];
+        let payouts = [];
+        let accentTheme = 'indigo';
         let seedingDefaultData = false;
         let restoringCloudSnapshot = false;
         let dailyNotes = {};
@@ -1167,6 +1340,8 @@
         let calMonth = new Date().getMonth();
         let charts = {};
         let uploadedScreenshots = [];
+        let payoutUploadedScreenshots = [];
+        const payoutScreenshotUrls = new Set();
         let pendingConfirm = null;
 
         // ============================================================
@@ -1190,6 +1365,7 @@
                 let dbAccounts = await dbGetAll('accounts');
                 let dbTrades = await dbGetAll('trades');
                 let dbPlaybooks = await dbGetAll('playbooks');
+                let dbPayouts = await dbGetAll('payouts');
                 let dbNotes = await dbGetAll('dailyNotes');
                 let dbProfiles = await dbGetAll('profiles');
                 let sessionMeta = await dbGet('meta', 'session');
@@ -1261,24 +1437,36 @@
                     await dbPut('meta', { key: 'legacyMigrated_v1', value: true });
                 }
 
-                // Seed defaults on fresh install
-                if (!seededMeta && !dbAccounts.length && !dbTrades.length && !dbPlaybooks.length) {
-                    dbAccounts = [...DEFAULT_ACCOUNTS];
-                    dbTrades = generateSampleTrades();
-                    dbPlaybooks = [...DEFAULT_PLAYBOOKS];
+                const cleanedLocal = removeLegacyDemoData({
+                    trades: dbTrades,
+                    accounts: dbAccounts,
+                    playbooks: dbPlaybooks
+                });
+                if (cleanedLocal.changed) {
+                    for (const trade of dbTrades.filter(item => LEGACY_DEMO_TRADE_IDS.has(item.id))) {
+                        await dbDelete('trades', trade.id);
+                    }
+                    for (const account of dbAccounts.filter(item => !cleanedLocal.data.accounts.some(clean => clean.id === item.id))) {
+                        await dbDelete('accounts', account.id);
+                    }
+                    for (const playbook of dbPlaybooks.filter(item => !cleanedLocal.data.playbooks.some(clean => clean.id === item.id))) {
+                        await dbDelete('playbooks', playbook.id);
+                    }
+                }
+                dbTrades = cleanedLocal.data.trades;
+                dbAccounts = cleanedLocal.data.accounts;
+                dbPlaybooks = cleanedLocal.data.playbooks;
+
+                if (!seededMeta) {
                     seedingDefaultData = true;
                     try {
-                        for (const a of dbAccounts) await dbPut('accounts', a);
-                        for (const t of dbTrades) await dbPut('trades', t);
-                        for (const p of dbPlaybooks) await dbPut('playbooks', p);
                         await dbPut('meta', { key: 'seeded_v1', value: true });
-                        await dbPut('meta', { key: 'journalSeededOnly', value: true });
+                        if (!dbAccounts.length && !dbTrades.length && !dbPlaybooks.length) {
+                            await dbPut('meta', { key: 'journalSeededOnly', value: true });
+                        }
                     } finally {
                         seedingDefaultData = false;
                     }
-                } else {
-                    if (!dbAccounts.length && !seededMeta) dbAccounts = [...DEFAULT_ACCOUNTS];
-                    if (!dbPlaybooks.length && !seededMeta) dbPlaybooks = [...DEFAULT_PLAYBOOKS];
                 }
 
                 for (const t of dbTrades) {
@@ -1288,6 +1476,9 @@
                 accounts = dbAccounts;
                 trades = dbTrades;
                 playbooks = dbPlaybooks;
+                payouts = dbPayouts;
+                const savedTheme = await dbGet('meta', 'accentTheme');
+                accentTheme = savedTheme?.value || 'indigo';
                 profiles = [];
                 for (const profile of dbProfiles) {
                     if (!profile?.email) continue;
@@ -1304,11 +1495,13 @@
                 }
                 dailyNotes = {};
                 dbNotes.forEach(n => { dailyNotes[n.date] = n.text || ''; });
+                applyAccentTheme(accentTheme);
             } catch (err) {
                 console.error('IndexedDB load error:', err);
-                accounts = [...DEFAULT_ACCOUNTS];
-                trades = generateSampleTrades();
-                playbooks = [...DEFAULT_PLAYBOOKS];
+                accounts = [];
+                trades = [];
+                playbooks = [];
+                payouts = [];
                 dailyNotes = {};
             }
         }
@@ -1348,12 +1541,51 @@
             else await dbDelete('meta', 'session');
         }
 
+        function applyAccentTheme(themeId) {
+            const theme = ACCENT_THEMES.find(item => item.id === themeId) || ACCENT_THEMES[0];
+            accentTheme = theme.id;
+            document.documentElement.dataset.accent = theme.id;
+            document.documentElement.style.setProperty('--brand-accent', theme.color);
+            document.documentElement.style.setProperty('--brand-accent-strong', theme.strong);
+            const palette = document.getElementById('themePalette');
+            if (palette) {
+                palette.querySelectorAll('.theme-swatch').forEach(button => {
+                    button.setAttribute('aria-pressed', String(button.dataset.themeId === theme.id));
+                });
+            }
+        }
+
+        function renderThemePalette() {
+            const palette = document.getElementById('themePalette');
+            if (!palette) return;
+            palette.innerHTML = ACCENT_THEMES.map(theme => `
+                <button type="button" class="theme-swatch bg-[#161e2e] border border-[#263147] rounded-2xl p-4 text-left cursor-pointer"
+                    data-theme-id="${theme.id}" aria-pressed="${theme.id === accentTheme}" style="--swatch-color:${theme.color}">
+                    <span class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl shadow-lg" style="background:linear-gradient(135deg,${theme.color},${theme.strong})"></span>
+                        <span>
+                            <span class="block text-xs font-semibold text-white">${theme.name}</span>
+                            <span class="block text-[10px] text-slate-500">Accent theme</span>
+                        </span>
+                    </span>
+                </button>`).join('');
+            applyAccentTheme(accentTheme);
+        }
+
+        async function selectAccentTheme(themeId) {
+            if (!ACCENT_THEMES.some(theme => theme.id === themeId)) return;
+            applyAccentTheme(themeId);
+            await dbPut('meta', { key: 'accentTheme', value: themeId });
+            scheduleCloudSync(0);
+        }
+
         let cloudSyncTimer = null;
         let cloudSyncInProgress = false;
         let cloudSyncAccountReady = false;
 
         async function buildCloudSnapshot() {
             const allShots = await dbGetAll('screenshots');
+            const themeMeta = await dbGet('meta', 'accentTheme');
             const serializedShots = [];
             for (const shot of allShots) {
                 if (shot.blob instanceof Blob) {
@@ -1364,13 +1596,16 @@
                     });
                 }
             }
+            const cleaned = removeLegacyDemoData({ trades, accounts, playbooks });
             return {
                 app: 'ZellaCloneDB',
                 version: DB_VERSION,
                 exportedAt: new Date().toISOString(),
-                accounts,
-                trades: trades.map(({ _resolvedShots, ...trade }) => trade),
-                playbooks,
+                accounts: cleaned.data.accounts,
+                trades: cleaned.data.trades.map(({ _resolvedShots, ...trade }) => trade),
+                playbooks: cleaned.data.playbooks,
+                payouts,
+                accentTheme: themeMeta?.value || accentTheme,
                 dailyNotes,
                 screenshots: serializedShots
             };
@@ -1380,21 +1615,21 @@
             if (!payload || payload.app !== 'ZellaCloneDB' || !Array.isArray(payload.trades)) {
                 throw new Error('Invalid cloud journal backup.');
             }
+            const cleaned = removeLegacyDemoData(payload).data;
 
             restoringCloudSnapshot = true;
             try {
                 await dbClear('trades');
                 await dbClear('accounts');
                 await dbClear('playbooks');
+                await dbClear('payouts');
                 await dbClear('dailyNotes');
                 await dbClear('screenshots');
 
-                const restoredAccounts = Array.isArray(payload.accounts) && payload.accounts.length
-                    ? payload.accounts : [...DEFAULT_ACCOUNTS];
-                const restoredPlaybooks = Array.isArray(payload.playbooks) && payload.playbooks.length
-                    ? payload.playbooks : [...DEFAULT_PLAYBOOKS];
-                const restoredNotes = payload.dailyNotes && typeof payload.dailyNotes === 'object'
-                    ? payload.dailyNotes : {};
+                const restoredAccounts = Array.isArray(cleaned.accounts) ? cleaned.accounts : [];
+                const restoredPlaybooks = Array.isArray(cleaned.playbooks) ? cleaned.playbooks : [];
+                const restoredPayouts = Array.isArray(payload.payouts) ? payload.payouts : [];
+                const restoredNotes = payload.dailyNotes && typeof payload.dailyNotes === 'object' ? payload.dailyNotes : {};
 
                 if (Array.isArray(payload.screenshots)) {
                     for (const shot of payload.screenshots) {
@@ -1409,10 +1644,13 @@
                 }
                 for (const account of restoredAccounts) await saveAccountToDB(account);
                 for (const playbook of restoredPlaybooks) await savePlaybookToDB(playbook);
+                for (const payout of restoredPayouts) await dbPut('payouts', payout);
                 for (const [date, text] of Object.entries(restoredNotes)) await saveDailyNoteToDB(date, text);
-                for (const trade of payload.trades) {
+                for (const trade of cleaned.trades) {
                     await saveTradeToDB({ ...trade, screenshotIds: Array.isArray(trade.screenshotIds) ? [...trade.screenshotIds] : [] });
                 }
+                accentTheme = ACCENT_THEMES.some(theme => theme.id === payload.accentTheme) ? payload.accentTheme : 'indigo';
+                await dbPut('meta', { key: 'accentTheme', value: accentTheme });
                 await dbPut('meta', { key: 'seeded_v1', value: true });
                 await dbDelete('meta', 'journalSeededOnly');
                 await dbPut('meta', { key: 'journalModifiedAt', value: syncedAt || payload.exportedAt || new Date().toISOString() });
@@ -1421,6 +1659,8 @@
                 restoringCloudSnapshot = false;
             }
             await loadAllData();
+            renderPayouts();
+            renderThemePalette();
             populateAccountSelectors();
             renderCurrentView();
         }
@@ -1428,19 +1668,23 @@
         async function clearLocalJournalForAccount(userId) {
             restoringCloudSnapshot = true;
             try {
-                for (const store of ['trades', 'accounts', 'playbooks', 'dailyNotes', 'screenshots']) {
+                for (const store of ['trades', 'accounts', 'playbooks', 'payouts', 'dailyNotes', 'screenshots']) {
                     await dbClear(store);
                 }
-                for (const key of ['journalModifiedAt', 'cloudLastSyncedAt', 'legacyJournalOwnerEmail', 'journalSeededOnly']) {
+                for (const key of ['journalModifiedAt', 'cloudLastSyncedAt', 'legacyJournalOwnerEmail', 'journalSeededOnly', 'accentTheme']) {
                     await dbDelete('meta', key);
                 }
                 await dbPut('meta', { key: 'seeded_v1', value: true });
                 await dbPut('meta', { key: 'journalSeededOnly', value: true });
                 await dbPut('meta', { key: 'cloudOwnerId', value: userId });
+                accentTheme = 'indigo';
+                applyAccentTheme(accentTheme);
             } finally {
                 restoringCloudSnapshot = false;
             }
             await loadAllData();
+            renderPayouts();
+            renderThemePalette();
             populateAccountSelectors();
             renderCurrentView();
         }
@@ -1789,7 +2033,14 @@
             const fSel = document.getElementById('fAccount');
             if (fSel) {
                 const defaultAcc = selectedAccountId !== 'ALL' ? selectedAccountId : (accounts[0]?.id || '');
-                fSel.innerHTML = accounts.map(a => `<option value="${esc(a.id)}" ${a.id === defaultAcc ? 'selected' : ''}>${esc(a.name)} (${a.type})</option>`).join('');
+                fSel.innerHTML = accounts.length
+                    ? accounts.map(a => `<option value="${esc(a.id)}" ${a.id === defaultAcc ? 'selected' : ''}>${esc(a.name)} (${a.type})</option>`).join('')
+                    : '<option value="">No account linked</option>';
+            }
+            const payoutAccountSelect = document.getElementById('payoutAccount');
+            if (payoutAccountSelect) {
+                payoutAccountSelect.innerHTML = '<option value="">No account linked</option>' +
+                    accounts.map(account => `<option value="${esc(account.id)}">${esc(account.name)}</option>`).join('');
             }
         }
 
@@ -2468,6 +2719,10 @@
         function renderPlaybooks() {
             const list = getFilteredByRangeAndSearch();
             const grid = document.getElementById('playbooksGrid');
+            if (!playbooks.length) {
+                grid.innerHTML = '<div class="col-span-full bg-[#161e2e] border border-[#263147] rounded-2xl p-10 text-center text-slate-500 text-sm">No playbooks yet. Add one when you are ready.</div>';
+                return;
+            }
             grid.innerHTML = playbooks.map(pb => {
                 const pbTrades = list.filter(t => t.playbook === pb.name);
                 const st = computeStats(pbTrades);
@@ -2498,6 +2753,118 @@
                 </div>`;
             }).join('');
             lucide.createIcons({ nodes: [grid] });
+        }
+
+        async function renderPayouts() {
+            const list = document.getElementById('payoutsList');
+            for (const url of payoutScreenshotUrls) {
+                URL.revokeObjectURL(url);
+                activeObjectUrls.delete(url);
+            }
+            payoutScreenshotUrls.clear();
+            const totalPaid = payouts
+                .filter(payout => payout.status === 'Paid')
+                .reduce((sum, payout) => sum + (Number(payout.amount) || 0), 0);
+            document.getElementById('payoutsTotalPaid').textContent = fmtMoney(totalPaid);
+            if (!payouts.length) {
+                list.innerHTML = '<div class="p-10 text-center text-sm text-slate-500">No payouts recorded yet. Post your first payout using the form.</div>';
+                return;
+            }
+
+            list.replaceChildren();
+            for (const payout of [...payouts].sort((a, b) => (b.date || '').localeCompare(a.date || ''))) {
+                const row = document.createElement('article');
+                row.className = 'p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-3';
+                const info = document.createElement('div');
+                info.className = 'min-w-0';
+                const title = document.createElement('h4');
+                title.className = 'text-sm font-semibold text-white';
+                title.textContent = payout.firm || 'Payout';
+                const details = document.createElement('p');
+                details.className = 'mt-1 text-[11px] text-slate-400';
+                const account = accounts.find(item => item.id === payout.accountId);
+                details.textContent = [payout.date, account?.name, payout.reference].filter(Boolean).join(' · ');
+                info.append(title, details);
+                if (payout.notes) {
+                    const notes = document.createElement('p');
+                    notes.className = 'mt-2 text-xs text-slate-300 whitespace-pre-wrap break-words';
+                    notes.textContent = payout.notes;
+                    info.append(notes);
+                }
+                if (Array.isArray(payout.screenshotIds) && payout.screenshotIds.length) {
+                    const gallery = document.createElement('div');
+                    gallery.className = 'mt-3 flex flex-wrap gap-2';
+                    for (const id of payout.screenshotIds) {
+                        try {
+                            const record = await dbGet('screenshots', id);
+                            if (!record?.blob) continue;
+                            const url = trackObjectUrl(URL.createObjectURL(record.blob));
+                            payoutScreenshotUrls.add(url);
+                            const preview = document.createElement('button');
+                            preview.type = 'button';
+                            preview.className = 'h-14 w-14 overflow-hidden rounded-lg border border-[#263147]';
+                            preview.setAttribute('aria-label', 'View payout screenshot');
+                            const image = document.createElement('img');
+                            image.src = url;
+                            image.alt = 'Payout proof screenshot';
+                            image.className = 'h-full w-full object-cover';
+                            preview.append(image);
+                            preview.addEventListener('click', () => openLightbox(url));
+                            gallery.append(preview);
+                        } catch (error) {
+                            console.error('Could not load payout screenshot:', error);
+                        }
+                    }
+                    if (gallery.childElementCount) info.append(gallery);
+                }
+
+                const actions = document.createElement('div');
+                actions.className = 'flex items-center gap-3 shrink-0';
+                const amount = document.createElement('span');
+                amount.className = 'text-sm font-bold font-mono text-emerald-400';
+                amount.textContent = fmtMoney(Number(payout.amount) || 0);
+                const status = document.createElement('select');
+                status.className = 'bg-[#0b0f19] border border-[#263147] rounded-lg px-2 py-1.5 text-[10px] text-slate-200';
+                status.setAttribute('aria-label', `Status for ${payout.firm || 'payout'}`);
+                ['Requested', 'Processing', 'Paid', 'Rejected'].forEach(value => {
+                    const option = document.createElement('option');
+                    option.value = value;
+                    option.textContent = value;
+                    option.selected = value === payout.status;
+                    status.append(option);
+                });
+                status.addEventListener('change', () => updatePayoutStatus(payout.id, status.value));
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'text-slate-500 hover:text-rose-400 p-1';
+                remove.setAttribute('aria-label', `Delete payout from ${payout.firm || 'payout'}`);
+                remove.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
+                remove.addEventListener('click', () => deletePayout(payout.id));
+                actions.append(amount, status, remove);
+                row.append(info, actions);
+                list.append(row);
+            }
+            lucide.createIcons({ nodes: [list] });
+        }
+
+        async function updatePayoutStatus(id, status) {
+            const payout = payouts.find(item => item.id === id);
+            if (!payout) return;
+            payout.status = status;
+            await dbPut('payouts', payout);
+            renderPayouts();
+        }
+
+        async function deletePayout(id) {
+            const payout = payouts.find(item => item.id === id);
+            if (!payout) return;
+            payouts = payouts.filter(item => item.id !== id);
+            for (const screenshotId of payout.screenshotIds || []) {
+                await deleteScreenshotRecord(screenshotId);
+            }
+            await dbDelete('payouts', id);
+            await renderPayouts();
+            showToast('Payout removed.');
         }
 
         // ============================================================
@@ -2602,14 +2969,16 @@
             trades: 'Trades Log',
             accounts: 'Funded & Eval Accounts',
             playbooks: 'Playbooks',
-            analytics: 'Reports / Analytics'
+            analytics: 'Reports / Analytics',
+            payouts: 'Payouts',
+            themes: 'Themes'
         };
 
         function switchView(view) {
             currentView = view;
             document.getElementById('pageTitle').textContent = VIEW_TITLES[view] || 'Dashboard';
             document.querySelectorAll('.nav-item').forEach(btn => btn.classList.toggle('active', btn.dataset.view === view));
-            ['dashboard', 'journal', 'trades', 'accounts', 'playbooks', 'analytics'].forEach(v => {
+            ['dashboard', 'journal', 'trades', 'accounts', 'playbooks', 'analytics', 'payouts', 'themes'].forEach(v => {
                 document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
             });
             renderCurrentView();
@@ -2622,6 +2991,8 @@
             if (currentView === 'accounts') renderAccountsView();
             if (currentView === 'playbooks') renderPlaybooks();
             if (currentView === 'analytics') renderAnalytics();
+            if (currentView === 'payouts') renderPayouts();
+            if (currentView === 'themes') renderThemePalette();
         }
         function openSidebar() {
             document.getElementById('sidebar').classList.remove('-translate-x-full');
@@ -2696,6 +3067,54 @@
                     <button type="button" onclick="removeScreenshot(${i})" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/75 text-white hover:bg-rose-600 flex items-center justify-center text-xs cursor-pointer">✕</button>
                 </div>`;
             }).join('');
+        }
+
+        async function handlePayoutScreenshotFiles(files) {
+            const selected = Array.from(files || []).filter(file => file.type.startsWith('image/'));
+            if (selected.length > 5 || payoutUploadedScreenshots.length + selected.length > 5) {
+                showToast('Attach no more than 5 payout screenshots.', 'error');
+                return;
+            }
+            for (const file of selected) {
+                const image = await compressImage(file, 1200, 0.78);
+                payoutUploadedScreenshots.push({ ...image, name: file.name });
+            }
+            renderPayoutScreenshotPreviews();
+        }
+
+        function renderPayoutScreenshotPreviews() {
+            const preview = document.getElementById('payoutScreenshotPreview');
+            preview.replaceChildren(...payoutUploadedScreenshots.map((item, index) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'relative aspect-square overflow-hidden rounded-lg border border-[#263147]';
+                const image = document.createElement('img');
+                image.src = item.url;
+                image.alt = item.name;
+                image.className = 'h-full w-full object-cover';
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'absolute right-1 top-1 rounded-full bg-black/75 px-1.5 py-0.5 text-xs text-white';
+                remove.setAttribute('aria-label', `Remove ${item.name}`);
+                remove.textContent = '×';
+                remove.addEventListener('click', () => {
+                    URL.revokeObjectURL(item.url);
+                    activeObjectUrls.delete(item.url);
+                    payoutUploadedScreenshots.splice(index, 1);
+                    renderPayoutScreenshotPreviews();
+                });
+                wrapper.append(image, remove);
+                return wrapper;
+            }));
+        }
+
+        function clearPayoutScreenshotPreviews() {
+            for (const item of payoutUploadedScreenshots) {
+                URL.revokeObjectURL(item.url);
+                activeObjectUrls.delete(item.url);
+            }
+            payoutUploadedScreenshots = [];
+            document.getElementById('payoutScreenshots').value = '';
+            renderPayoutScreenshotPreviews();
         }
 
         function removeScreenshot(idx) {
@@ -2906,6 +3325,8 @@
                 accounts,
                 trades: cleanTrades,
                 playbooks,
+                payouts,
+                accentTheme,
                 dailyNotes,
                 profiles,
                 screenshots: serializedShots
@@ -2940,11 +3361,13 @@
                         await dbClear('trades');
                         await dbClear('accounts');
                         await dbClear('playbooks');
+                        await dbClear('payouts');
                         await dbClear('dailyNotes');
                         await dbClear('screenshots');
 
-                        const restoredAccounts = Array.isArray(data.accounts) && data.accounts.length ? data.accounts : [...DEFAULT_ACCOUNTS];
-                        const restoredPlaybooks = Array.isArray(data.playbooks) && data.playbooks.length ? data.playbooks : [...DEFAULT_PLAYBOOKS];
+                        const restoredAccounts = Array.isArray(data.accounts) ? data.accounts : [];
+                        const restoredPlaybooks = Array.isArray(data.playbooks) ? data.playbooks : [];
+                        const restoredPayouts = Array.isArray(data.payouts) ? data.payouts : [];
                         const restoredNotes = data.dailyNotes && typeof data.dailyNotes === 'object' ? data.dailyNotes : {};
 
                         if (Array.isArray(data.screenshots)) {
@@ -2961,6 +3384,7 @@
 
                         for (const a of restoredAccounts) await saveAccountToDB(a);
                         for (const p of restoredPlaybooks) await savePlaybookToDB(p);
+                        for (const payout of restoredPayouts) await dbPut('payouts', payout);
                         for (const [date, noteText] of Object.entries(restoredNotes)) {
                             await saveDailyNoteToDB(date, noteText);
                         }
@@ -2970,9 +3394,14 @@
                             await saveTradeToDB(cleanT);
                         }
                         await dbPut('meta', { key: 'seeded_v1', value: true });
+                        const restoredTheme = ACCENT_THEMES.some(theme => theme.id === data.accentTheme) ? data.accentTheme : 'indigo';
+                        accentTheme = restoredTheme;
+                        await dbPut('meta', { key: 'accentTheme', value: restoredTheme });
 
                         await loadAllData();
                         populateAccountSelectors();
+                        await renderPayouts();
+                        renderThemePalette();
                         renderCurrentView();
                         showToast('Backup restored successfully!');
                     }
@@ -3007,7 +3436,66 @@
             applyAuthUI();
             populateAccountSelectors();
             renderDashboard();
+            renderPayouts();
+            renderThemePalette();
             initCloudSync();
+            document.getElementById('payoutDate').value = new Date().toISOString().slice(0, 10);
+            document.getElementById('payoutScreenshots').addEventListener('change', async event => {
+                try {
+                    await handlePayoutScreenshotFiles(event.target.files);
+                } catch (error) {
+                    console.error('Could not prepare payout screenshots:', error);
+                    showToast('Could not load one of the selected screenshots.', 'error');
+                }
+                event.target.value = '';
+            });
+            document.getElementById('payoutForm').addEventListener('submit', async event => {
+                event.preventDefault();
+                const amount = Number(document.getElementById('payoutAmount').value);
+                if (!Number.isFinite(amount) || amount <= 0) {
+                    showToast('Enter a payout amount greater than zero.', 'error');
+                    return;
+                }
+                const id = `payout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+                const screenshotIds = [];
+                try {
+                    for (const screenshot of payoutUploadedScreenshots) {
+                        screenshotIds.push(await saveScreenshotBlob(screenshot.blob));
+                    }
+                    const payout = {
+                        id,
+                        firm: document.getElementById('payoutFirm').value.trim(),
+                        accountId: document.getElementById('payoutAccount').value,
+                        amount,
+                        date: document.getElementById('payoutDate').value,
+                        status: document.getElementById('payoutStatus').value,
+                        reference: document.getElementById('payoutReference').value.trim(),
+                        notes: document.getElementById('payoutNotes').value.trim(),
+                        screenshotIds
+                    };
+                    await dbPut('payouts', payout);
+                    payouts.unshift(payout);
+                    document.getElementById('payoutForm').reset();
+                    document.getElementById('payoutDate').value = new Date().toISOString().slice(0, 10);
+                    clearPayoutScreenshotPreviews();
+                    await renderPayouts();
+                    showToast('Payout saved.');
+                } catch (error) {
+                    console.error('Could not save payout:', error);
+                    for (const screenshotId of screenshotIds) await deleteScreenshotRecord(screenshotId);
+                    showToast('Could not save the payout. Please try again.', 'error');
+                }
+            });
+            document.getElementById('themePalette').addEventListener('click', async event => {
+                const button = event.target.closest('[data-theme-id]');
+                if (!button) return;
+                try {
+                    await selectAccentTheme(button.dataset.themeId);
+                } catch (error) {
+                    console.error('Could not save theme:', error);
+                    showToast('Could not save your theme preference.', 'error');
+                }
+            });
 
             // Auth tabs
             document.querySelectorAll('.auth-tab').forEach(btn => {
@@ -3075,6 +3563,10 @@
                 e.preventDefault();
                 const email = document.getElementById('loginEmail').value.trim().toLowerCase();
                 if (!email) return;
+                if (!supabase?.auth) {
+                    showToast('Email registration is unavailable right now. Please reload and try again.');
+                    return;
+                }
 
                 if (authMode === 'reset') {
                     const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -3321,17 +3813,11 @@
             document.getElementById('lightboxModal').addEventListener('click', e => { if (e.target.id === 'lightboxModal') closeLightbox(); });
         });
     </script>
-    <script>
-document.getElementById('tradeForm').addEventListener('submit', async (e) => {
-e.preventDefault();
-const symbol = e.target.Syml.value;
-await supabase
-.from('trades')
-.insert([{ symbol: symbol }]);
-});
-   </script> 
   <script>
-     const supabase = createClient('https://zsqbueuocbqpozuvqmd.supabase.co', 'sb_publishable_KINbe48v0k0cjQWh4i4BXQ_Mfgy63J9'); 
+     const supabase = window.supabase?.createClient(
+         'https://zsqbueuocbqpozuvqmd.supabase.co',
+         'sb_publishable_KINbe48v0k0cjQWh4i4BXQ_Mfgy63J9'
+     ) || null;
   </script> 
 </body>
 </html>
