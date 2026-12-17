@@ -1,0 +1,2864 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZellaClone — Dark-Mode Trading Journal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        sidebar: '#0b0f19',
+                        mainbg: '#0f172a',
+                        card: '#161e2e',
+                        cardHover: '#1c263b',
+                        edge: '#263147',
+                        accent: '#6366f1',
+                        accentPurple: '#7c3aed',
+                        profit: '#10b981',
+                        loss: '#ef4444',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0f19; }
+        ::-webkit-scrollbar-thumb { background: #263147; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3b4b6b; }
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        .nav-item {
+            border-left: 3px solid transparent;
+            transition: all 0.15s ease;
+        }
+        .nav-item.active {
+            background: linear-gradient(90deg, rgba(99,102,241,0.2) 0%, rgba(124,58,237,0.06) 100%);
+            color: #a5b4fc;
+            border-left-color: #6366f1;
+        }
+        .calendar-cell {
+            min-height: 76px;
+            transition: transform 0.12s ease, border-color 0.12s ease;
+        }
+        .calendar-cell:hover { transform: translateY(-1px); }
+        .dropzone-active {
+            border-color: #6366f1 !important;
+            background-color: rgba(99, 102, 241, 0.1) !important;
+        }
+        .range-pill.active {
+            background-color: #6366f1;
+            color: #ffffff;
+            border-color: #6366f1;
+        }
+        .auth-tab.active {
+            background-color: #6366f1;
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex bg-[#0f172a] text-slate-200 antialiased overflow-x-hidden">
+
+    <!-- ================= EMAIL / PASSWORD LOGIN GATE ================= -->
+    <div id="loginScreen" class="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#0b0f19] overflow-y-auto">
+        <div class="w-full max-w-md bg-[#161e2e] border border-[#263147] rounded-2xl shadow-2xl overflow-hidden my-auto">
+            <div class="px-6 py-5 bg-gradient-to-r from-[#6366f1]/20 via-[#7c3aed]/15 to-transparent border-b border-[#263147] flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6366f1] to-[#7c3aed] flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                        <i data-lucide="zap" class="w-5 h-5 text-white fill-white/25"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-extrabold tracking-tight text-white">Zella<span class="text-[#818cf8]">Clone</span></h2>
+                        <p class="text-[11px] text-slate-400">Funded & Eval Risk Journal</p>
+                    </div>
+                </div>
+                <span class="text-[10px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Vault Access</span>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <!-- Auth Mode Tabs -->
+                <div class="grid grid-cols-3 gap-1.5 bg-[#0b0f19] p-1 rounded-xl border border-[#263147] text-xs font-semibold">
+                    <button type="button" data-auth-tab="signin" class="auth-tab active py-1.5 rounded-lg text-slate-300 transition-colors cursor-pointer">Sign In</button>
+                    <button type="button" data-auth-tab="signup" class="auth-tab py-1.5 rounded-lg text-slate-300 transition-colors cursor-pointer">Register</button>
+                    <button type="button" data-auth-tab="reset" class="auth-tab py-1.5 rounded-lg text-slate-300 transition-colors cursor-pointer">Reset PW</button>
+                </div>
+
+                <!-- Saved Vault Profiles -->
+                <div id="savedProfilesSection" class="hidden space-y-2">
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Saved Email Vaults on Device</label>
+                    <div id="savedProfilesList" class="space-y-2 max-h-32 overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- Email Auth Form -->
+                <form id="loginForm" class="space-y-3.5">
+                    <div id="nameFieldsRow" class="hidden grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Trader Name</label>
+                            <input id="loginName" type="text" placeholder="Alex Mercer"
+                                class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Handle</label>
+                            <input id="loginHandle" type="text" placeholder="@alexfx"
+                                class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Email Address</label>
+                        <input id="loginEmail" type="email" required placeholder="trader@zellaclone.io"
+                            class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <div id="passwordFieldGroup">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Password</label>
+                        <input id="loginPassword" type="password" placeholder="Enter your vault password"
+                            class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <div id="newPasswordFieldGroup" class="hidden">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">New Password</label>
+                        <input id="loginNewPassword" type="password" placeholder="Choose a new password"
+                            class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <p id="authHelperText" class="text-[11px] text-slate-400 leading-relaxed">
+                        Sign in with your email to open your journal vault, migrate local IndexedDB records, and prepare cloud sync.
+                    </p>
+
+                    <button id="loginSubmitBtn" type="submit"
+                        class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#7c3aed] hover:from-[#5558e6] hover:to-[#6d28d9] text-white font-semibold text-xs shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>Sign In to Journal</span>
+                    </button>
+                </form>
+
+                <!-- Quick Demo & Guest Actions -->
+                <div class="pt-3 border-t border-[#263147] grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="quickLoginDemo()"
+                        class="py-2 px-3 rounded-xl bg-[#0b0f19] hover:bg-indigo-500/15 border border-[#263147] hover:border-indigo-500/50 text-xs font-semibold text-indigo-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span>Demo Trader</span>
+                    </button>
+                    <button type="button" onclick="quickLoginGuest()"
+                        class="py-2 px-3 rounded-xl bg-[#0b0f19] hover:bg-[#1c263b] border border-[#263147] text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                        <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                        <span>Guest Vault</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= APP SHELL ================= -->
+    <div id="appShell" class="hidden flex-1 flex min-w-0">
+
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebarOverlay" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-sm lg:hidden"></div>
+
+        <!-- Fixed Left Vertical Navigation Sidebar -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 bg-[#0b0f19] border-r border-[#263147] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+            <!-- Brand Logo -->
+            <div class="h-16 px-5 border-b border-[#263147] flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-[#6366f1] to-[#7c3aed] flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                        <i data-lucide="zap" class="w-4 h-4 text-white fill-white/25"></i>
+                    </div>
+                    <span class="font-bold text-lg tracking-tight text-white">Zella<span class="text-[#818cf8]">Clone</span></span>
+                </div>
+                <button id="closeSidebarBtn" class="lg:hidden text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Prominent Add Trade CTA -->
+            <div class="p-4">
+                <button onclick="openTradeModal()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#7c3aed] hover:from-[#5558e6] hover:to-[#6d28d9] text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Add Trade</span>
+                </button>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="flex-1 px-2 space-y-1 overflow-y-auto">
+                <div class="px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Navigation</div>
+                <button data-view="dashboard" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-r-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button data-view="journal" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-r-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>Daily Journal</span>
+                </button>
+                <button data-view="trades" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-r-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="list" class="w-4 h-4"></i>
+                    <span>Trades Log</span>
+                </button>
+                <button data-view="accounts" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-r-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>Funded & Eval</span>
+                </button>
+                <button data-view="playbooks" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-r-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="layers" class="w-4 h-4"></i>
+                    <span>Playbooks</span>
+                </button>
+                <button data-view="analytics" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-r-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>Reports / Analytics</span>
+                </button>
+            </nav>
+
+            <!-- Backup / Restore / Export & Profile Footer -->
+            <div class="p-4 border-t border-[#263147] space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="exportJSONBackup()" class="py-2 px-2.5 rounded-xl bg-[#161e2e] hover:bg-[#1c263b] border border-[#263147] text-[11px] font-medium text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                        <i data-lucide="hard-drive-download" class="w-3.5 h-3.5 text-indigo-400"></i>
+                        <span>JSON Backup</span>
+                    </button>
+                    <button onclick="triggerJSONRestore()" class="py-2 px-2.5 rounded-xl bg-[#161e2e] hover:bg-[#1c263b] border border-[#263147] text-[11px] font-medium text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                        <i data-lucide="hard-drive-upload" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        <span>Restore</span>
+                    </button>
+                </div>
+                <button onclick="exportCSV()" class="w-full py-2 px-3 rounded-xl bg-[#161e2e] hover:bg-[#1c263b] border border-[#263147] text-xs font-medium text-slate-300 flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-indigo-400"></i>
+                    <span>Export CSV</span>
+                </button>
+                <div class="bg-[#161e2e] border border-[#263147] rounded-xl p-3 flex items-center gap-2.5">
+                    <div id="userAvatarBadge" class="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-300 font-bold text-xs shrink-0">
+                        FX
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div id="userDisplayName" class="text-xs font-semibold text-white truncate">Demo Trader</div>
+                        <div id="sidebarBalance" class="text-[11px] font-mono text-emerald-400 truncate">$100,000.00</div>
+                    </div>
+                    <button onclick="signOutUser()" title="Sign Out / Switch Vault" class="text-slate-400 hover:text-amber-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button onclick="confirmResetData()" title="Reset demo data" class="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Column -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Sticky Top Bar -->
+            <header class="sticky top-0 z-30 bg-[#0b0f19]/90 backdrop-blur-md border-b border-[#263147] px-4 sm:px-6 py-3 flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <button id="openSidebarBtn" class="lg:hidden p-2 rounded-lg text-slate-300 hover:text-white bg-[#161e2e] border border-[#263147] cursor-pointer">
+                            <i data-lucide="menu" class="w-5 h-5"></i>
+                        </button>
+                        <h1 id="pageTitle" class="text-lg sm:text-xl font-bold text-white tracking-tight truncate">Dashboard</h1>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <!-- Sync Status Pill -->
+                        <div id="syncStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 bg-[#161e2e] border border-emerald-500/30 text-emerald-300 rounded-xl px-2.5 py-1.5 text-[11px] font-mono">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                            <span>IndexedDB Ready</span>
+                        </div>
+
+                        <!-- Account Switcher Dropdown -->
+                        <div class="flex items-center gap-1.5 bg-[#161e2e] border border-[#263147] rounded-xl px-2.5 py-1.5">
+                            <i data-lucide="wallet" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
+                            <select id="headerAccountSelect" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer max-w-[140px] sm:max-w-[210px]">
+                                <option value="ALL">All Accounts</option>
+                            </select>
+                        </div>
+
+                        <!-- Quick Search (Desktop) -->
+                        <div class="hidden md:flex relative w-48 lg:w-60">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input id="globalSearchInput" type="text" placeholder="Quick search pair or note..."
+                                class="w-full bg-[#161e2e] border border-[#263147] rounded-lg pl-9 pr-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 transition-colors">
+                        </div>
+
+                        <!-- Mobile Add Trade Button -->
+                        <button onclick="openTradeModal()" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-gradient-to-r from-[#6366f1] to-[#7c3aed] text-white shadow-md shadow-indigo-500/20 cursor-pointer shrink-0">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span>Add</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Date Filter Pills Row -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button data-range="all" class="range-pill active px-3 py-1 rounded-full text-[11px] font-medium border border-[#263147] bg-[#161e2e] text-slate-300 hover:text-white transition-colors cursor-pointer">All Time</button>
+                        <button data-range="month" class="range-pill px-3 py-1 rounded-full text-[11px] font-medium border border-[#263147] bg-[#161e2e] text-slate-300 hover:text-white transition-colors cursor-pointer">This Month</button>
+                        <button data-range="week" class="range-pill px-3 py-1 rounded-full text-[11px] font-medium border border-[#263147] bg-[#161e2e] text-slate-300 hover:text-white transition-colors cursor-pointer">This Week</button>
+                        <button data-range="custom" class="range-pill px-3 py-1 rounded-full text-[11px] font-medium border border-[#263147] bg-[#161e2e] text-slate-300 hover:text-white transition-colors cursor-pointer">Custom</button>
+                    </div>
+                    <div id="customDateRange" class="hidden flex items-center gap-2 text-xs">
+                        <input id="rangeStart" type="date" class="bg-[#161e2e] border border-[#263147] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-indigo-500">
+                        <span class="text-slate-500">to</span>
+                        <input id="rangeEnd" type="date" class="bg-[#161e2e] border border-[#263147] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dynamic Views Container -->
+            <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-6">
+
+                <!-- ================= 1. DASHBOARD ================= -->
+                <section id="view-dashboard" class="space-y-6">
+                    <!-- Top KPI Row -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-4 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-medium text-slate-400">Net P&L</span>
+                                <span id="kpiNetPnlPct" class="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400">0.0%</span>
+                            </div>
+                            <div id="kpiNetPnl" class="text-2xl font-bold font-mono text-white">$0.00</div>
+                            <div id="kpiTotalTrades" class="text-[11px] font-mono text-slate-500 mt-1">0 trades</div>
+                        </div>
+
+                        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-4 flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-medium text-slate-400 block mb-1">Trade Win %</span>
+                                <div id="kpiWinRate" class="text-2xl font-bold font-mono text-white">0.0%</div>
+                                <div id="kpiWLCounts" class="text-[10px] font-mono text-slate-500 mt-1">0W • 0L • 0BE</div>
+                            </div>
+                            <div id="gaugeWinRate" class="w-16 h-16 shrink-0"></div>
+                        </div>
+
+                        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-4 flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-medium text-slate-400 block mb-1">Profit Factor</span>
+                                <div id="kpiPF" class="text-2xl font-bold font-mono text-white">0.00</div>
+                                <div id="kpiGross" class="text-[10px] font-mono text-slate-500 mt-1">+$0 / -$0</div>
+                            </div>
+                            <div id="gaugePF" class="w-16 h-16 shrink-0"></div>
+                        </div>
+
+                        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-4 flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-medium text-slate-400 block mb-1">Day Win %</span>
+                                <div id="kpiDayWin" class="text-2xl font-bold font-mono text-white">0.0%</div>
+                                <div id="kpiDayCounts" class="text-[10px] font-mono text-slate-500 mt-1">0 / 0 green</div>
+                            </div>
+                            <div id="gaugeDayWin" class="w-16 h-16 shrink-0"></div>
+                        </div>
+
+                        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-4 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-medium text-slate-400">Avg Win / Loss</span>
+                                <span id="kpiAvgRatio" class="text-xs font-mono font-bold text-indigo-400">0.00</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-[#0b0f19] rounded-full overflow-hidden flex my-2">
+                                <div id="barAvgWin" class="h-full bg-[#10b981] transition-all duration-300" style="width: 50%"></div>
+                                <div id="barAvgLoss" class="h-full bg-[#ef4444] transition-all duration-300" style="width: 50%"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-[11px] font-mono">
+                                <span id="kpiAvgWinVal" class="text-emerald-400">$0</span>
+                                <span id="kpiAvgLossVal" class="text-rose-400">-$0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Funded / Eval Max Loss & Risk Allocation Panel -->
+                    <div id="dashboardRiskAllocationPanel" class="bg-[#161e2e] border border-[#263147] rounded-2xl p-5 space-y-4"></div>
+
+                    <!-- Charts Row: Equity Curve + Zella Score Radar -->
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <div class="xl:col-span-8 bg-[#161e2e] border border-[#263147] rounded-2xl p-5 flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h2 class="text-sm font-semibold text-white">Cumulative Net P&L Equity Curve</h2>
+                                    <p class="text-xs text-slate-400">Realized profit & loss progression</p>
+                                </div>
+                                <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Equity Curve</span>
+                            </div>
+                            <div class="relative flex-1 min-h-[280px] w-full">
+                                <canvas id="dashboardEquityChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="xl:col-span-4 bg-[#161e2e] border border-[#263147] rounded-2xl p-5 flex flex-col">
+                            <div class="flex items-center justify-between mb-2">
+                                <div>
+                                    <h2 class="text-sm font-semibold text-white">Zella Score</h2>
+                                    <p class="text-xs text-slate-400">Overall edge consistency</p>
+                                </div>
+                                <div class="text-right">
+                                    <span id="zellaScoreNum" class="text-2xl font-extrabold font-mono text-indigo-400">0</span>
+                                    <span class="text-xs text-slate-500 font-mono">/100</span>
+                                </div>
+                            </div>
+                            <div class="relative flex-1 min-h-[260px] w-full flex items-center justify-center">
+                                <canvas id="zellaRadarChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Calendar + Recent Trades Row -->
+                    <div class="grid grid-cols-1 2xl:grid-cols-12 gap-6">
+                        <div class="2xl:col-span-8 bg-[#161e2e] border border-[#263147] rounded-2xl p-5">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                                <div class="flex items-center gap-3">
+                                    <h2 class="text-sm font-semibold text-white">Monthly P&L Calendar</h2>
+                                    <span id="calMonthPnl" class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400">$0.00</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button id="calPrevBtn" class="p-1.5 rounded-lg bg-[#0b0f19] border border-[#263147] text-slate-300 hover:text-white hover:border-indigo-500 cursor-pointer">
+                                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                                    </button>
+                                    <span id="calMonthLabel" class="text-xs font-semibold text-white min-w-[125px] text-center">December 2026</span>
+                                    <button id="calNextBtn" class="p-1.5 rounded-lg bg-[#0b0f19] border border-[#263147] text-slate-300 hover:text-white hover:border-indigo-500 cursor-pointer">
+                                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <div class="min-w-[660px]">
+                                    <div class="grid grid-cols-8 gap-1.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 text-center">
+                                        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                                        <div class="text-indigo-400">Week</div>
+                                    </div>
+                                    <div id="calendarGrid" class="space-y-1.5"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="2xl:col-span-4 bg-[#161e2e] border border-[#263147] rounded-2xl p-5 flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <h2 class="text-sm font-semibold text-white">Recent Trades</h2>
+                                <button onclick="switchView('trades')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium cursor-pointer">View all →</button>
+                            </div>
+                            <div class="overflow-x-auto flex-1">
+                                <table class="w-full text-left text-xs">
+                                    <thead>
+                                        <tr class="text-slate-400 border-b border-[#263147]">
+                                            <th class="pb-2 font-medium">Pair</th>
+                                            <th class="pb-2 font-medium">Result</th>
+                                            <th class="pb-2 font-medium">Img</th>
+                                            <th class="pb-2 font-medium text-right">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recentTradesBody" class="divide-y divide-[#263147]/60"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================= 2. DAILY JOURNAL ================= -->
+                <section id="view-journal" class="hidden space-y-4">
+                    <div>
+                        <h2 class="text-base font-semibold text-white">Daily Journal</h2>
+                        <p class="text-xs text-slate-400">Chronological day-by-day cards with editable Daily Review Notes and expandable trades.</p>
+                    </div>
+                    <div id="dailyJournalContainer" class="space-y-4"></div>
+                </section>
+
+                <!-- ================= 3. TRADES LOG ================= -->
+                <section id="view-trades" class="hidden space-y-4">
+                    <div class="bg-[#161e2e] border border-[#263147] rounded-2xl overflow-hidden">
+                        <div class="p-4 border-b border-[#263147] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            <div class="relative flex-1 max-w-sm">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                <input id="tradeSearchInput" type="text" placeholder="Search pair, notes, playbook..."
+                                    class="w-full bg-[#0b0f19] border border-[#263147] rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500">
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select id="filterPair" class="bg-[#0b0f19] border border-[#263147] rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                                    <option value="ALL">All Pairs</option>
+                                </select>
+                                <select id="filterDirection" class="bg-[#0b0f19] border border-[#263147] rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                                    <option value="ALL">All Directions</option>
+                                    <option value="Long">Long</option>
+                                    <option value="Short">Short</option>
+                                </select>
+                                <select id="filterResult" class="bg-[#0b0f19] border border-[#263147] rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                                    <option value="ALL">All Results</option>
+                                    <option value="TP">TP (Win)</option>
+                                    <option value="SL">SL (Loss)</option>
+                                    <option value="BE">BE (Break Even)</option>
+                                </select>
+                                <select id="filterPlaybook" class="bg-[#0b0f19] border border-[#263147] rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                                    <option value="ALL">All Playbooks</option>
+                                </select>
+                                <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#0b0f19] hover:bg-[#1c263b] border border-[#263147] text-indigo-300 cursor-pointer">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                    <span>CSV</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-[#0b0f19]/70 border-b border-[#263147] text-[11px] uppercase tracking-wider text-slate-400">
+                                        <th class="py-3 px-4 whitespace-nowrap">Date</th>
+                                        <th class="py-3 px-4 whitespace-nowrap">Pair</th>
+                                        <th class="py-3 px-4 whitespace-nowrap">Direction</th>
+                                        <th class="py-3 px-4 whitespace-nowrap">Result</th>
+                                        <th class="py-3 px-4 text-right whitespace-nowrap">P&L Amount</th>
+                                        <th class="py-3 px-4 whitespace-nowrap">Playbook</th>
+                                        <th class="py-3 px-4 whitespace-nowrap">Screenshots</th>
+                                        <th class="py-3 px-4 text-center whitespace-nowrap">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tradesLogBody" class="divide-y divide-[#263147]/70 text-xs"></tbody>
+                            </table>
+                        </div>
+                        <div id="tradesLogEmpty" class="hidden p-10 text-center text-slate-500 text-sm">No trades match your filters.</div>
+                    </div>
+                </section>
+
+                <!-- ================= 4. FUNDED & EVAL ACCOUNTS ================= -->
+                <section id="view-accounts" class="hidden space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-white">Funded & Evaluation Accounts</h2>
+                            <p class="text-xs text-slate-400">Track Max Loss drawdown buffer, Daily Loss caps, Profit Targets, and per-trade allocation rules.</p>
+                        </div>
+                        <button onclick="openAccountModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#7c3aed] text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 cursor-pointer self-start sm:self-auto">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Add Account</span>
+                        </button>
+                    </div>
+                    <div id="accountsGrid" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+                </section>
+
+                <!-- ================= 5. PLAYBOOKS ================= -->
+                <section id="view-playbooks" class="hidden space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-white">Strategy Playbooks</h2>
+                            <p class="text-xs text-slate-400">Setup rules and live performance metrics grouped by playbook.</p>
+                        </div>
+                        <button onclick="openPlaybookModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#7c3aed] text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 cursor-pointer self-start sm:self-auto">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>New Playbook</span>
+                        </button>
+                    </div>
+                    <div id="playbooksGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+                </section>
+
+                <!-- ================= 6. REPORTS / ANALYTICS ================= -->
+                <section id="view-analytics" class="hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-5">
+                            <h3 class="text-sm font-semibold text-white mb-3">Net P&L by Pair</h3>
+                            <div class="h-64"><canvas id="chartByPair"></canvas></div>
+                        </div>
+                        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-5">
+                            <h3 class="text-sm font-semibold text-white mb-3">Net P&L by Day of Week</h3>
+                            <div class="h-64"><canvas id="chartByDay"></canvas></div>
+                        </div>
+                        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-5">
+                            <h3 class="text-sm font-semibold text-white mb-3">Net P&L by Playbook</h3>
+                            <div class="h-64"><canvas id="chartByPlaybook"></canvas></div>
+                        </div>
+                        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-5">
+                            <h3 class="text-sm font-semibold text-white mb-3">Win / Loss / BE Breakdown</h3>
+                            <div class="h-64"><canvas id="chartBreakdown"></canvas></div>
+                        </div>
+                    </div>
+                    <div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-5">
+                        <h3 class="text-sm font-semibold text-white mb-3">Drawdown Curve ($)</h3>
+                        <div class="h-64"><canvas id="chartDrawdown"></canvas></div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ================= ADD / EDIT TRADE MODAL ================= -->
+    <div id="tradeModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-auto">
+            <div class="px-5 py-4 border-b border-[#263147] flex items-center justify-between">
+                <h3 id="tradeModalTitle" class="text-base font-bold text-white">Add New Trade</h3>
+                <button onclick="closeTradeModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="tradeForm" class="p-5 space-y-4">
+                <input type="hidden" id="editTradeId">
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Account</label>
+                    <select id="fAccount" onchange="updateTradeRiskBanner()" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"></select>
+                </div>
+
+                <!-- Pair + Quick Chips -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Pair / Symbol</label>
+                    <input id="fPair" type="text" required placeholder="e.g. XAUUSD, NAS100, EURUSD"
+                        class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                    <div class="flex flex-wrap gap-1.5 mt-2">
+                        <button type="button" onclick="setPairChip('EURUSD')" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#0b0f19] hover:bg-indigo-500/20 border border-[#263147] hover:border-indigo-500/50 text-slate-300 cursor-pointer">EURUSD</button>
+                        <button type="button" onclick="setPairChip('GBPUSD')" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#0b0f19] hover:bg-indigo-500/20 border border-[#263147] hover:border-indigo-500/50 text-slate-300 cursor-pointer">GBPUSD</button>
+                        <button type="button" onclick="setPairChip('USDJPY')" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#0b0f19] hover:bg-indigo-500/20 border border-[#263147] hover:border-indigo-500/50 text-slate-300 cursor-pointer">USDJPY</button>
+                        <button type="button" onclick="setPairChip('XAUUSD')" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#0b0f19] hover:bg-indigo-500/20 border border-[#263147] hover:border-indigo-500/50 text-slate-300 cursor-pointer">XAUUSD</button>
+                        <button type="button" onclick="setPairChip('NAS100')" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#0b0f19] hover:bg-indigo-500/20 border border-[#263147] hover:border-indigo-500/50 text-slate-300 cursor-pointer">NAS100</button>
+                        <button type="button" onclick="setPairChip('US30')" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#0b0f19] hover:bg-indigo-500/20 border border-[#263147] hover:border-indigo-500/50 text-slate-300 cursor-pointer">US30</button>
+                    </div>
+                </div>
+
+                <!-- Date & Direction -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Date</label>
+                        <input id="fDate" type="date" required class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Direction</label>
+                        <input type="hidden" id="fDirection" value="Long">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" data-dir="Long" class="dir-btn py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer bg-emerald-500/15 border-emerald-500/60 text-emerald-400">Long</button>
+                            <button type="button" data-dir="Short" class="dir-btn py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer bg-[#0b0f19] border-[#263147] text-slate-400">Short</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Result + Amount -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Result</label>
+                        <input type="hidden" id="fResult" value="TP">
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-res="TP" class="res-btn py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer bg-emerald-500/15 border-emerald-500/60 text-emerald-400">TP</button>
+                            <button type="button" data-res="SL" class="res-btn py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer bg-[#0b0f19] border-[#263147] text-slate-400">SL</button>
+                            <button type="button" data-res="BE" class="res-btn py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer bg-[#0b0f19] border-[#263147] text-slate-400">BE</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Amount ($)</label>
+                        <div class="relative">
+                            <span id="fAmountSign" class="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-bold text-sm text-emerald-400">+$</span>
+                            <input id="fAmount" type="number" step="any" min="0" required placeholder="0.00" oninput="updateTradeRiskBanner()"
+                                class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl pl-9 pr-3.5 py-2 text-sm font-mono font-semibold text-white focus:outline-none focus:border-indigo-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Max Loss / Allocation Guardrail Banner -->
+                <div id="tradeRiskBanner" class="hidden"></div>
+
+                <!-- Playbook -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Playbook</label>
+                    <select id="fPlaybook" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"></select>
+                </div>
+
+                <!-- Screenshot Dropzone -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Chart Screenshots (Auto-Compressed)</label>
+                    <div id="dropzone" class="border-2 border-dashed border-[#263147] hover:border-indigo-500/70 rounded-xl p-4 text-center cursor-pointer transition-colors bg-[#0b0f19]/60">
+                        <input id="fScreenshotsInput" type="file" accept="image/*" multiple class="hidden">
+                        <i data-lucide="image-plus" class="w-6 h-6 text-indigo-400 mx-auto mb-1.5"></i>
+                        <p class="text-xs font-medium text-slate-300">Tap or drop chart screenshots here</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Saved as compressed Blobs in IndexedDB</p>
+                    </div>
+                    <div id="screenshotPreviews" class="grid grid-cols-4 gap-2 mt-2.5"></div>
+                </div>
+
+                <!-- Notes -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Notes</label>
+                    <textarea id="fNotes" rows="2" placeholder="Key levels, emotions, or execution notes..."
+                        class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-[#263147]">
+                    <button type="button" onclick="closeTradeModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#6366f1] to-[#7c3aed] hover:from-[#5558e6] hover:to-[#6d28d9] text-white shadow-lg shadow-indigo-500/25 cursor-pointer">Save Trade</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= ADD / EDIT FUNDED OR EVAL ACCOUNT MODAL ================= -->
+    <div id="accountModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden my-auto">
+            <div class="px-5 py-4 border-b border-[#263147] flex items-center justify-between">
+                <h3 id="accountModalTitle" class="text-base font-bold text-white">Add Funded / Eval Account</h3>
+                <button onclick="closeAccountModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="accountForm" class="p-5 space-y-3.5">
+                <input type="hidden" id="editAccountId">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Account Label</label>
+                    <input id="accName" type="text" required placeholder="e.g. Topstep $50K Eval" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Account Type</label>
+                        <select id="accType" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                            <option value="Evaluation">Evaluation</option>
+                            <option value="Funded">Funded</option>
+                            <option value="Personal">Personal</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Status</label>
+                        <select id="accStatus" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                            <option value="Active">Active</option>
+                            <option value="Payout Ready">Payout Ready</option>
+                            <option value="Passed">Passed</option>
+                            <option value="Breached">Breached</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Starting Balance ($)</label>
+                        <input id="accStartBalance" type="number" step="any" min="0" required class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Profit Target ($)</label>
+                        <input id="accProfitTarget" type="number" step="any" min="0" required class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Max Loss ($)</label>
+                        <input id="accMaxLoss" type="number" step="any" min="0" required class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Daily Loss ($)</label>
+                        <input id="accDailyLoss" type="number" step="any" min="0" required class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Max Risk/Trade</label>
+                        <input id="accMaxTradeRisk" type="number" step="any" min="0" required class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+                <div class="pt-2 flex justify-end gap-2 border-t border-[#263147]">
+                    <button type="button" onclick="closeAccountModal()" class="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-white cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#6366f1] to-[#7c3aed] text-white cursor-pointer">Save Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= DAY DETAIL MODAL ================= -->
+    <div id="dayModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden my-auto">
+            <div class="px-5 py-4 border-b border-[#263147] flex items-center justify-between">
+                <div>
+                    <h3 id="dayModalTitle" class="text-base font-bold text-white font-mono"></h3>
+                    <p id="dayModalSub" class="text-xs text-slate-400"></p>
+                </div>
+                <button onclick="closeDayModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="dayModalContent" class="p-5 max-h-[70vh] overflow-y-auto space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- ================= PLAYBOOK MODAL ================= -->
+    <div id="playbookModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#263147] flex items-center justify-between">
+                <h3 id="playbookModalTitle" class="text-base font-bold text-white">New Playbook</h3>
+                <button onclick="closePlaybookModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="playbookForm" class="p-5 space-y-4">
+                <input type="hidden" id="editPlaybookId">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Strategy Name</label>
+                    <input id="pbName" type="text" required placeholder="e.g. London Killzone Sweep" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Description</label>
+                    <textarea id="pbDesc" rows="2" placeholder="When does this setup form?" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Rules (one per line)</label>
+                    <textarea id="pbRules" rows="4" placeholder="Sweep previous session high/low&#10;5m market structure shift&#10;Enter on retest" class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-[#263147]">
+                    <button type="button" onclick="closePlaybookModal()" class="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-white cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#6366f1] to-[#7c3aed] text-white cursor-pointer">Save Playbook</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= IMAGE LIGHTBOX ================= -->
+    <div id="lightboxModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+        <button onclick="closeLightbox()" class="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer">
+            <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+        <img id="lightboxImg" src="" alt="Chart screenshot" class="max-w-full max-h-[88vh] rounded-xl shadow-2xl border border-[#263147] object-contain">
+    </div>
+
+    <!-- ================= CONFIRM MODAL ================= -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-[#161e2e] border border-[#263147] rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+            <h3 id="confirmTitle" class="text-base font-bold text-white">Are you sure?</h3>
+            <p id="confirmMsg" class="text-xs text-slate-400"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs text-slate-300 hover:bg-white/5 cursor-pointer">Cancel</button>
+                <button id="confirmOkBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Hidden JSON Backup Restore Input -->
+    <input id="jsonRestoreInput" type="file" accept="application/json,.json" class="hidden">
+
+    <script>
+        // ============================================================
+        // STORAGE KEYS, INDEXEDDB ENGINE ("ZellaCloneDB") & SEED DATA
+        // ============================================================
+        const DB_NAME = 'ZellaCloneDB';
+        const DB_VERSION = 1;
+
+        const LEGACY_KEYS = {
+            trades: ['zellaclone_v3_trades', 'zellaclone_v2_trades'],
+            playbooks: ['zellaclone_v3_playbooks', 'zellaclone_v2_playbooks'],
+            notes: ['zellaclone_v3_daily_notes', 'zellaclone_v2_daily_notes'],
+            accounts: ['zellaclone_v3_accounts'],
+            profiles: ['zellaclone_v3_profiles'],
+            session: ['zellaclone_v3_session']
+        };
+
+        const DEFAULT_ACCOUNTS = [
+            {
+                id: 'acc-eval-5k',
+                name: 'Apex $5K Evaluation',
+                type: 'Evaluation',
+                status: 'Active',
+                startingBalance: 5000,
+                profitTarget: 400,
+                maxLossLimit: 250,
+                dailyLossLimit: 120,
+                maxTradeRisk: 30
+            },
+            {
+                id: 'acc-funded-10k',
+                name: 'Funded Live $10K',
+                type: 'Funded',
+                status: 'Active',
+                startingBalance: 10000,
+                profitTarget: 1500,
+                maxLossLimit: 800,
+                dailyLossLimit: 300,
+                maxTradeRisk: 75
+            },
+            {
+                id: 'acc-personal-25k',
+                name: 'Personal FX $25K',
+                type: 'Personal',
+                status: 'Payout Ready',
+                startingBalance: 25000,
+                profitTarget: 2500,
+                maxLossLimit: 2500,
+                dailyLossLimit: 750,
+                maxTradeRisk: 200
+            }
+        ];
+
+        const DEFAULT_PLAYBOOKS = [
+            {
+                id: 'pb-1',
+                name: 'PDH/PDL Sweep + iFVG',
+                description: 'Previous Day High/Low liquidity sweep followed by inversion FVG entry.',
+                rules: ['Clean PDH/PDL sweep', 'Strong displacement', '5m inversion FVG closure', 'Min 1:2 RR']
+            },
+            {
+                id: 'pb-2',
+                name: 'Asian Session Sweep',
+                description: 'Manipulation of Asian range high/low during London or NY session.',
+                rules: ['Mark Asian High & Low', 'Stop hunt outside range', 'MSS confirmation on 5m', 'Target opposing side of range']
+            },
+            {
+                id: 'pb-3',
+                name: 'NY Open Break & Retest',
+                description: 'Opening drive breakout and clean retest on US indices or Gold.',
+                rules: ['Align with HTF bias', 'Wait for 5m opening range', 'Enter on clean retest', 'Trail SL at 1.5R']
+            }
+        ];
+
+        let journalDbPromise = null;
+        const activeObjectUrls = new Set();
+
+        function trackObjectUrl(url) {
+            if (url && url.startsWith('blob:')) activeObjectUrls.add(url);
+            return url;
+        }
+
+        function revokeTrackedObjectUrls() {
+            activeObjectUrls.forEach(url => {
+                try { URL.revokeObjectURL(url); } catch (_) {}
+            });
+            activeObjectUrls.clear();
+        }
+
+        function openJournalDB() {
+            if (journalDbPromise) return journalDbPromise;
+            journalDbPromise = new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('IndexedDB is not supported in this browser.'));
+                    return;
+                }
+                const req = indexedDB.open(DB_NAME, DB_VERSION);
+                req.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains('trades')) db.createObjectStore('trades', { keyPath: 'id' });
+                    if (!db.objectStoreNames.contains('accounts')) db.createObjectStore('accounts', { keyPath: 'id' });
+                    if (!db.objectStoreNames.contains('playbooks')) db.createObjectStore('playbooks', { keyPath: 'id' });
+                    if (!db.objectStoreNames.contains('dailyNotes')) db.createObjectStore('dailyNotes', { keyPath: 'date' });
+                    if (!db.objectStoreNames.contains('profiles')) db.createObjectStore('profiles', { keyPath: 'email' });
+                    if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+                    if (!db.objectStoreNames.contains('screenshots')) db.createObjectStore('screenshots', { keyPath: 'id' });
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => {
+                    journalDbPromise = null;
+                    reject(req.error);
+                };
+            });
+            return journalDbPromise;
+        }
+
+        async function dbGetAll(storeName) {
+            const db = await openJournalDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readonly');
+                const req = tx.objectStore(storeName).getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function dbGet(storeName, key) {
+            const db = await openJournalDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readonly');
+                const req = tx.objectStore(storeName).get(key);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function dbPut(storeName, value) {
+            const db = await openJournalDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readwrite');
+                tx.objectStore(storeName).put(value);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function dbDelete(storeName, key) {
+            const db = await openJournalDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readwrite');
+                tx.objectStore(storeName).delete(key);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function dbClear(storeName) {
+            const db = await openJournalDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readwrite');
+                tx.objectStore(storeName).clear();
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        async function requestPersistentStorage() {
+            try {
+                if (navigator.storage && typeof navigator.storage.persist === 'function') {
+                    return await navigator.storage.persist();
+                }
+            } catch (_) {}
+            return false;
+        }
+
+        function dataUrlToBlob(dataUrl) {
+            const parts = dataUrl.split(',');
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+            const byteString = atob(parts[1]);
+            const ab = new ArrayBuffer(byteString.length);
+            const ia = new Uint8Array(ab);
+            for (let i = 0; i < byteString.length; i++) ia[i] = byteString.charCodeAt(i);
+            return new Blob([ab], { type: mime });
+        }
+
+        function blobToDataUrl(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function saveScreenshotBlob(blob, existingId = null) {
+            const id = existingId || ('shot-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
+            await dbPut('screenshots', { id, blob, createdAt: Date.now() });
+            return id;
+        }
+
+        async function deleteScreenshotRecord(id) {
+            if (!id) return;
+            try { await dbDelete('screenshots', id); } catch (_) {}
+        }
+
+        async function resolveTradeScreenshots(trade) {
+            const list = [];
+            if (Array.isArray(trade.screenshotIds) && trade.screenshotIds.length) {
+                for (const sid of trade.screenshotIds) {
+                    const rec = await dbGet('screenshots', sid);
+                    if (rec && rec.blob instanceof Blob) {
+                        list.push({ id: sid, url: trackObjectUrl(URL.createObjectURL(rec.blob)) });
+                    }
+                }
+            }
+            if (!list.length && Array.isArray(trade.screenshots) && trade.screenshots.length) {
+                for (let i = 0; i < trade.screenshots.length; i++) {
+                    const item = trade.screenshots[i];
+                    if (typeof item === 'string' && item.startsWith('data:image')) {
+                        const blob = dataUrlToBlob(item);
+                        const sid = await saveScreenshotBlob(blob);
+                        if (!Array.isArray(trade.screenshotIds)) trade.screenshotIds = [];
+                        trade.screenshotIds.push(sid);
+                        list.push({ id: sid, url: trackObjectUrl(URL.createObjectURL(blob)) });
+                    } else if (typeof item === 'string') {
+                        list.push({ id: null, url: item });
+                    }
+                }
+                delete trade.screenshots;
+                await dbPut('trades', trade);
+            }
+            return list;
+        }
+
+        function getPrimaryPhotoUrl(trade) {
+            if (trade._resolvedShots && trade._resolvedShots.length) return trade._resolvedShots[0].url;
+            if (Array.isArray(trade.screenshots) && trade.screenshots.length) return trade.screenshots[0];
+            return '';
+        }
+
+        function getAllPhotoUrls(trade) {
+            if (trade._resolvedShots && trade._resolvedShots.length) return trade._resolvedShots.map(s => s.url);
+            if (Array.isArray(trade.screenshots) && trade.screenshots.length) return trade.screenshots;
+            return [];
+        }
+
+        function generateSampleTrades() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = now.getMonth();
+            const prev = new Date(y, m - 1, 1);
+            const py = prev.getFullYear();
+            const pm = prev.getMonth();
+
+            const d = (yr, mo, day) => {
+                const max = new Date(yr, mo + 1, 0).getDate();
+                const dd = Math.min(day, max);
+                return `${yr}-${String(mo + 1).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+            };
+
+            return [
+                { id: 's1', accountId: 'acc-funded-10k', date: d(py, pm, 4), pair: 'NAS100', direction: 'Long', result: 'TP', amount: 145, netPnl: 145, playbook: 'NY Open Break & Retest', notes: 'Clean opening range break & retest.', screenshotIds: [] },
+                { id: 's2', accountId: 'acc-eval-5k', date: d(py, pm, 6), pair: 'XAUUSD', direction: 'Short', result: 'SL', amount: 28, netPnl: -28, playbook: 'PDH/PDL Sweep + iFVG', notes: 'Entered slightly early before candle close.', screenshotIds: [] },
+                { id: 's3', accountId: 'acc-funded-10k', date: d(py, pm, 9), pair: 'EURUSD', direction: 'Long', result: 'TP', amount: 92, netPnl: 92, playbook: 'Asian Session Sweep', notes: 'London open swept Asian low cleanly.', screenshotIds: [] },
+                { id: 's4', accountId: 'acc-eval-5k', date: d(py, pm, 12), pair: 'US30', direction: 'Short', result: 'TP', amount: 68, netPnl: 68, playbook: 'NY Open Break & Retest', notes: 'Rejected pre-market high with momentum.', screenshotIds: [] },
+                { id: 's5', accountId: 'acc-personal-25k', date: d(py, pm, 16), pair: 'USDJPY', direction: 'Long', result: 'BE', amount: 0, netPnl: 0, playbook: 'Asian Session Sweep', notes: 'Protected capital at 1R.', screenshotIds: [] },
+                { id: 's6', accountId: 'acc-eval-5k', date: d(py, pm, 19), pair: 'GBPUSD', direction: 'Short', result: 'SL', amount: 25, netPnl: -25, playbook: 'Asian Session Sweep', notes: 'Stopped out on choppy price action.', screenshotIds: [] },
+                { id: 's7', accountId: 'acc-funded-10k', date: d(py, pm, 24), pair: 'XAUUSD', direction: 'Long', result: 'TP', amount: 168, netPnl: 168, playbook: 'PDH/PDL Sweep + iFVG', notes: 'Textbook PDL sweep into HTF demand.', screenshotIds: [] },
+                { id: 's8', accountId: 'acc-eval-5k', date: d(y, m, 1), pair: 'NAS100', direction: 'Long', result: 'TP', amount: 84, netPnl: 84, playbook: 'NY Open Break & Retest', notes: 'Strong institutional buying at 09:35.', screenshotIds: [] },
+                { id: 's9', accountId: 'acc-funded-10k', date: d(y, m, 2), pair: 'XAUUSD', direction: 'Long', result: 'TP', amount: 185, netPnl: 185, playbook: 'PDH/PDL Sweep + iFVG', notes: 'Clean 15m iFVG reaction.', screenshotIds: [] },
+                { id: 's10', accountId: 'acc-eval-5k', date: d(y, m, 3), pair: 'EURUSD', direction: 'Short', result: 'SL', amount: 30, netPnl: -30, playbook: 'Asian Session Sweep', notes: 'News spike stopped trade out.', screenshotIds: [] },
+                { id: 's11', accountId: 'acc-personal-25k', date: d(y, m, 4), pair: 'US30', direction: 'Long', result: 'TP', amount: 390, netPnl: 390, playbook: 'NY Open Break & Retest', notes: 'Followed trend continuation cleanly.', screenshotIds: [] },
+                { id: 's12', accountId: 'acc-funded-10k', date: d(y, m, 7), pair: 'USDJPY', direction: 'Short', result: 'TP', amount: 115, netPnl: 115, playbook: 'Asian Session Sweep', notes: 'Swept Asian high into daily supply.', screenshotIds: [] },
+                { id: 's13', accountId: 'acc-eval-5k', date: d(y, m, 8), pair: 'NAS100', direction: 'Long', result: 'BE', amount: 0, netPnl: 0, playbook: 'NY Open Break & Retest', notes: 'Moved to breakeven ahead of Powell speech.', screenshotIds: [] },
+                { id: 's14', accountId: 'acc-funded-10k', date: d(y, m, 9), pair: 'XAUUSD', direction: 'Short', result: 'SL', amount: 65, netPnl: -65, playbook: 'PDH/PDL Sweep + iFVG', notes: 'Revenge trade — need to stay disciplined.', screenshotIds: [] },
+                { id: 's15', accountId: 'acc-eval-5k', date: d(y, m, 11), pair: 'GBPUSD', direction: 'Long', result: 'TP', amount: 76, netPnl: 76, playbook: 'Asian Session Sweep', notes: 'Textbook London session expansion.', screenshotIds: [] },
+                { id: 's16', accountId: 'acc-personal-25k', date: d(y, m, 12), pair: 'XAUUSD', direction: 'Long', result: 'TP', amount: 520, netPnl: 520, playbook: 'PDH/PDL Sweep + iFVG', notes: 'A+ setup with perfect patience.', screenshotIds: [] },
+                { id: 's17', accountId: 'acc-eval-5k', date: d(y, m, 15), pair: 'US30', direction: 'Short', result: 'SL', amount: 22, netPnl: -22, playbook: 'NY Open Break & Retest', notes: 'Fakeout below opening range.', screenshotIds: [] },
+                { id: 's18', accountId: 'acc-funded-10k', date: d(y, m, 16), pair: 'NAS100', direction: 'Long', result: 'TP', amount: 214, netPnl: 214, playbook: 'NY Open Break & Retest', notes: 'Best trade of the month, held to HTF target.', screenshotIds: [] }
+            ];
+        }
+
+        // ============================================================
+        // APPLICATION STATE
+        // ============================================================
+        let currentUser = null;
+        let authMode = 'signin';
+        let profiles = [];
+        let accounts = [];
+        let trades = [];
+        let playbooks = [];
+        let dailyNotes = {};
+        let selectedAccountId = 'ALL';
+        let currentView = 'dashboard';
+        let activeRange = 'all';
+        let calYear = new Date().getFullYear();
+        let calMonth = new Date().getMonth();
+        let charts = {};
+        let uploadedScreenshots = [];
+        let pendingConfirm = null;
+
+        // ============================================================
+        // INDEXEDDB LOAD, MIGRATION & SAVE HELPERS
+        // ============================================================
+        function readFirstLegacyJson(keys, fallback) {
+            for (const k of keys) {
+                try {
+                    const raw = localStorage.getItem(k);
+                    if (raw !== null) return JSON.parse(raw);
+                } catch (_) {}
+            }
+            return fallback;
+        }
+
+        async function loadAllData() {
+            await requestPersistentStorage();
+            revokeTrackedObjectUrls();
+
+            try {
+                let dbAccounts = await dbGetAll('accounts');
+                let dbTrades = await dbGetAll('trades');
+                let dbPlaybooks = await dbGetAll('playbooks');
+                let dbNotes = await dbGetAll('dailyNotes');
+                let dbProfiles = await dbGetAll('profiles');
+                let sessionMeta = await dbGet('meta', 'session');
+                let seededMeta = await dbGet('meta', 'seeded_v1');
+
+                // Migrate legacy localStorage data into IndexedDB if present
+                const legacyAcc = readFirstLegacyJson(LEGACY_KEYS.accounts, null);
+                const legacyTrd = readFirstLegacyJson(LEGACY_KEYS.trades, null);
+                const legacyPb = readFirstLegacyJson(LEGACY_KEYS.playbooks, null);
+                const legacyNotes = readFirstLegacyJson(LEGACY_KEYS.notes, null);
+                const legacyProf = readFirstLegacyJson(LEGACY_KEYS.profiles, null);
+                const legacySess = readFirstLegacyJson(LEGACY_KEYS.session, null);
+
+                if (!dbAccounts.length && Array.isArray(legacyAcc) && legacyAcc.length) {
+                    for (const a of legacyAcc) await dbPut('accounts', a);
+                    dbAccounts = legacyAcc;
+                }
+                if (!dbTrades.length && Array.isArray(legacyTrd) && legacyTrd.length) {
+                    for (const t of legacyTrd) {
+                        const copy = { ...t, screenshotIds: Array.isArray(t.screenshotIds) ? [...t.screenshotIds] : [] };
+                        if (Array.isArray(t.screenshots) && t.screenshots.length) {
+                            for (const imgSrc of t.screenshots) {
+                                if (typeof imgSrc === 'string' && imgSrc.startsWith('data:image')) {
+                                    const sid = await saveScreenshotBlob(dataUrlToBlob(imgSrc));
+                                    copy.screenshotIds.push(sid);
+                                }
+                            }
+                            delete copy.screenshots;
+                        }
+                        await dbPut('trades', copy);
+                        dbTrades.push(copy);
+                    }
+                }
+                if (!dbPlaybooks.length && Array.isArray(legacyPb) && legacyPb.length) {
+                    for (const p of legacyPb) await dbPut('playbooks', p);
+                    dbPlaybooks = legacyPb;
+                }
+                if (!dbNotes.length && legacyNotes && typeof legacyNotes === 'object') {
+                    for (const [date, text] of Object.entries(legacyNotes)) {
+                        await dbPut('dailyNotes', { date, text });
+                        dbNotes.push({ date, text });
+                    }
+                }
+                if (!dbProfiles.length && Array.isArray(legacyProf) && legacyProf.length) {
+                    for (const pr of legacyProf) {
+                        if (pr && pr.email) await dbPut('profiles', pr);
+                    }
+                    dbProfiles = legacyProf.filter(pr => pr && pr.email);
+                }
+                if (!sessionMeta && legacySess) {
+                    sessionMeta = { key: 'session', value: legacySess };
+                    await dbPut('meta', sessionMeta);
+                }
+
+                // Seed defaults on fresh install
+                if (!seededMeta && !dbAccounts.length && !dbTrades.length && !dbPlaybooks.length) {
+                    dbAccounts = [...DEFAULT_ACCOUNTS];
+                    dbTrades = generateSampleTrades();
+                    dbPlaybooks = [...DEFAULT_PLAYBOOKS];
+                    for (const a of dbAccounts) await dbPut('accounts', a);
+                    for (const t of dbTrades) await dbPut('trades', t);
+                    for (const p of dbPlaybooks) await dbPut('playbooks', p);
+                    await dbPut('meta', { key: 'seeded_v1', value: true });
+                } else {
+                    if (!dbAccounts.length && !seededMeta) dbAccounts = [...DEFAULT_ACCOUNTS];
+                    if (!dbPlaybooks.length && !seededMeta) dbPlaybooks = [...DEFAULT_PLAYBOOKS];
+                }
+
+                for (const t of dbTrades) {
+                    t._resolvedShots = await resolveTradeScreenshots(t);
+                }
+
+                accounts = dbAccounts;
+                trades = dbTrades;
+                playbooks = dbPlaybooks;
+                profiles = dbProfiles;
+                currentUser = sessionMeta ? sessionMeta.value : null;
+                dailyNotes = {};
+                dbNotes.forEach(n => { dailyNotes[n.date] = n.text || ''; });
+            } catch (err) {
+                console.error('IndexedDB load error:', err);
+                accounts = [...DEFAULT_ACCOUNTS];
+                trades = generateSampleTrades();
+                playbooks = [...DEFAULT_PLAYBOOKS];
+                dailyNotes = {};
+            }
+        }
+
+        async function saveTradeToDB(trade) {
+            const record = {
+                id: trade.id,
+                accountId: trade.accountId,
+                date: trade.date,
+                pair: trade.pair,
+                direction: trade.direction,
+                result: trade.result,
+                amount: trade.amount,
+                netPnl: trade.netPnl,
+                playbook: trade.playbook,
+                notes: trade.notes,
+                screenshotIds: Array.isArray(trade.screenshotIds) ? [...trade.screenshotIds] : []
+            };
+            await dbPut('trades', record);
+        }
+
+        async function savePlaybookToDB(pb) { await dbPut('playbooks', pb); }
+        async function saveAccountToDB(acc) { await dbPut('accounts', acc); }
+        async function saveDailyNoteToDB(date, text) { await dbPut('dailyNotes', { date, text }); }
+        async function saveProfileToDB(profile) { if (profile && profile.email) await dbPut('profiles', profile); }
+        async function saveSessionToDB(user) {
+            if (user) await dbPut('meta', { key: 'session', value: user });
+            else await dbDelete('meta', 'session');
+        }
+
+        // ============================================================
+        // AUTH GATE, VAULT SWITCHING & SYNC STATUS
+        // ============================================================
+        function setAuthTab(mode) {
+            authMode = mode;
+            document.querySelectorAll('.auth-tab').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.authTab === mode);
+            });
+            const nameRow = document.getElementById('nameFieldsRow');
+            const pwGroup = document.getElementById('passwordFieldGroup');
+            const newPwGroup = document.getElementById('newPasswordFieldGroup');
+            const helper = document.getElementById('authHelperText');
+            const submitBtn = document.getElementById('loginSubmitBtn');
+
+            if (mode === 'signin') {
+                nameRow.classList.add('hidden');
+                nameRow.classList.remove('grid');
+                pwGroup.classList.remove('hidden');
+                newPwGroup.classList.add('hidden');
+                helper.textContent = 'Sign in with your email to open your journal vault and load your saved records.';
+                submitBtn.innerHTML = `<i data-lucide="log-in" class="w-4 h-4"></i><span>Sign In to Journal</span>`;
+            } else if (mode === 'signup') {
+                nameRow.classList.remove('hidden');
+                nameRow.classList.add('grid');
+                pwGroup.classList.remove('hidden');
+                newPwGroup.classList.add('hidden');
+                helper.textContent = 'Create a trader vault profile tied to your email address on this device.';
+                submitBtn.innerHTML = `<i data-lucide="user-plus" class="w-4 h-4"></i><span>Create Email Vault</span>`;
+            } else {
+                nameRow.classList.add('hidden');
+                nameRow.classList.remove('grid');
+                pwGroup.classList.add('hidden');
+                newPwGroup.classList.remove('hidden');
+                helper.textContent = 'Set a new local vault passcode for your email profile.';
+                submitBtn.innerHTML = `<i data-lucide="key-round" class="w-4 h-4"></i><span>Update Vault Password</span>`;
+            }
+            lucide.createIcons({ nodes: [submitBtn] });
+        }
+
+        async function completeLogin(user) {
+            currentUser = user;
+            await saveSessionToDB(user);
+            if (user.email !== 'guest@zellaclone.io') {
+                const idx = profiles.findIndex(p => p.email.toLowerCase() === user.email.toLowerCase());
+                if (idx === -1) profiles.unshift(user);
+                else profiles[idx] = { ...profiles[idx], ...user };
+                await saveProfileToDB(profiles[idx === -1 ? 0 : idx]);
+            }
+            applyAuthUI();
+            updateSyncStatusBadge('IndexedDB Saved');
+            populateAccountSelectors();
+            renderCurrentView();
+            showToast(`Signed in as ${user.name}`);
+        }
+
+        function quickLoginDemo() {
+            completeLogin({ name: 'Alex Mercer', handle: '@alexfx', email: 'alex@zellaclone.io', role: 'Funded Trader' });
+        }
+
+        function quickLoginGuest() {
+            completeLogin({ name: 'Guest Trader', handle: '@guest', email: 'guest@zellaclone.io', role: 'Guest Vault' });
+        }
+
+        async function signOutUser() {
+            currentUser = null;
+            await saveSessionToDB(null);
+            applyAuthUI();
+            renderSavedProfiles();
+            showToast('Signed out of vault.');
+        }
+
+        function renderSavedProfiles() {
+            const sec = document.getElementById('savedProfilesSection');
+            const list = document.getElementById('savedProfilesList');
+            if (!profiles.length) { sec.classList.add('hidden'); return; }
+            sec.classList.remove('hidden');
+            list.innerHTML = profiles.map(p => `
+                <button type="button" onclick='completeLogin(${JSON.stringify({ name: p.name, handle: p.handle, email: p.email, role: p.role || "Trader" })})'
+                    class="w-full flex items-center justify-between p-2.5 rounded-xl bg-[#0b0f19] hover:bg-[#1c263b] border border-[#263147] text-left transition-colors cursor-pointer">
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold text-white truncate">${esc(p.name)} <span class="text-indigo-400 font-mono">${esc(p.handle || '')}</span></div>
+                        <div class="text-[10px] text-slate-500 truncate">${esc(p.email)}</div>
+                    </div>
+                    <span class="text-[10px] font-semibold text-indigo-400 shrink-0 ml-2">Open →</span>
+                </button>`).join('');
+        }
+
+        function applyAuthUI() {
+            const loginScreen = document.getElementById('loginScreen');
+            const appShell = document.getElementById('appShell');
+            if (currentUser) {
+                loginScreen.classList.add('hidden');
+                appShell.classList.remove('hidden');
+                const initials = (currentUser.name || 'FX').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+                document.getElementById('userAvatarBadge').textContent = initials;
+                document.getElementById('userDisplayName').textContent = currentUser.name;
+            } else {
+                appShell.classList.add('hidden');
+                loginScreen.classList.remove('hidden');
+                renderSavedProfiles();
+            }
+        }
+
+        function updateSyncStatusBadge(label) {
+            const badge = document.getElementById('syncStatusBadge');
+            if (!badge) return;
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>${esc(label)}</span>`;
+        }
+
+        // ============================================================
+        // FUNDED / EVAL RISK & ALLOCATION ENGINE
+        // ============================================================
+        function getAccountMetrics(acc) {
+            const accTrades = trades.filter(t => t.accountId === acc.id);
+            const netPnl = accTrades.reduce((s, t) => s + (Number(t.netPnl) || 0), 0);
+            const startBal = Number(acc.startingBalance) || 0;
+            const currentEquity = startBal + netPnl;
+
+            const maxLossCap = Number(acc.maxLossLimit) || 0;
+            const lossUsed = Math.max(0, -netPnl);
+            const remainingMaxLoss = Math.max(0, maxLossCap - lossUsed);
+            const maxLossUsedPct = maxLossCap > 0 ? Math.min(100, (lossUsed / maxLossCap) * 100) : 0;
+
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const todayPnl = accTrades.filter(t => t.date === todayStr).reduce((s, t) => s + (Number(t.netPnl) || 0), 0);
+            const dailyCap = Number(acc.dailyLossLimit) || 0;
+            const dailyLossUsed = Math.max(0, -todayPnl);
+            const remainingDailyLoss = Math.max(0, dailyCap - dailyLossUsed);
+
+            const target = Number(acc.profitTarget) || 0;
+            const targetPct = target > 0 ? Math.max(0, Math.min(100, (netPnl / target) * 100)) : 0;
+
+            const riskCap = Number(acc.maxTradeRisk) || 0;
+            const safeMaxAlloc = Math.max(0, Math.min(riskCap || remainingMaxLoss, remainingMaxLoss, dailyCap > 0 ? remainingDailyLoss : remainingMaxLoss));
+
+            let computedStatus = acc.status || 'Active';
+            if (maxLossCap > 0 && lossUsed >= maxLossCap) {
+                computedStatus = 'Breached / Max Loss Hit';
+            } else if (target > 0 && netPnl >= target && acc.type === 'Evaluation') {
+                computedStatus = 'Passed';
+            }
+
+            return {
+                netPnl, currentEquity, startBal, maxLossCap, lossUsed, remainingMaxLoss, maxLossUsedPct,
+                todayPnl, dailyCap, remainingDailyLoss, target, targetPct, riskCap, safeMaxAlloc, computedStatus,
+                tradeCount: accTrades.length
+            };
+        }
+
+        function getActiveAccountBaseBalance() {
+            if (selectedAccountId === 'ALL') {
+                return accounts.reduce((s, a) => s + (Number(a.startingBalance) || 0), 0) || 100000;
+            }
+            const acc = accounts.find(a => a.id === selectedAccountId);
+            return acc ? (Number(acc.startingBalance) || 0) : 100000;
+        }
+
+        function populateAccountSelectors() {
+            const hSel = document.getElementById('headerAccountSelect');
+            hSel.innerHTML = `<option value="ALL">All Accounts (${accounts.length})</option>` +
+                accounts.map(a => `<option value="${esc(a.id)}" ${a.id === selectedAccountId ? 'selected' : ''}>${esc(a.name)} [${a.type}]</option>`).join('');
+            hSel.value = selectedAccountId;
+
+            const fSel = document.getElementById('fAccount');
+            if (fSel) {
+                const defaultAcc = selectedAccountId !== 'ALL' ? selectedAccountId : (accounts[0]?.id || '');
+                fSel.innerHTML = accounts.map(a => `<option value="${esc(a.id)}" ${a.id === defaultAcc ? 'selected' : ''}>${esc(a.name)} (${a.type})</option>`).join('');
+            }
+        }
+
+        // ============================================================
+        // UTILITIES & FILTERING
+        // ============================================================
+        const fmtMoney = (v, sign = false) => {
+            const abs = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (v < 0) return `-$${abs}`;
+            if (v > 0 && sign) return `+$${abs}`;
+            return `$${abs}`;
+        };
+        const fmtShort = (v) => {
+            const abs = Math.abs(v);
+            const s = abs >= 1000 ? (abs / 1000).toFixed(1) + 'k' : abs.toFixed(0);
+            return v < 0 ? `-$${s}` : v > 0 ? `+$${s}` : '$0';
+        };
+        const esc = (s) => { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; };
+
+        function getFilteredByRangeAndSearch() {
+            const now = new Date();
+            const q = (document.getElementById('globalSearchInput')?.value || '').trim().toLowerCase();
+            const rStart = document.getElementById('rangeStart')?.value;
+            const rEnd = document.getElementById('rangeEnd')?.value;
+
+            return trades.filter(t => {
+                if (selectedAccountId !== 'ALL' && t.accountId !== selectedAccountId) return false;
+                if (activeRange === 'month') {
+                    const [ty, tm] = t.date.split('-').map(Number);
+                    if (ty !== now.getFullYear() || tm !== now.getMonth() + 1) return false;
+                } else if (activeRange === 'week') {
+                    const td = new Date(t.date + 'T12:00:00');
+                    const diffDays = (now - td) / (1000 * 60 * 60 * 24);
+                    if (diffDays < 0 || diffDays > 7) return false;
+                } else if (activeRange === 'custom') {
+                    if (rStart && t.date < rStart) return false;
+                    if (rEnd && t.date > rEnd) return false;
+                }
+                if (q) {
+                    const hay = `${t.pair} ${t.notes || ''} ${t.playbook || ''} ${t.result}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+        }
+
+        function computeStats(list) {
+            let netPnl = 0, grossWin = 0, grossLoss = 0, wins = 0, losses = 0, bes = 0;
+            const dayMap = {};
+            list.forEach(t => {
+                const pnl = Number(t.netPnl) || 0;
+                netPnl += pnl;
+                if (pnl > 0) { wins++; grossWin += pnl; }
+                else if (pnl < 0) { losses++; grossLoss += Math.abs(pnl); }
+                else bes++;
+                dayMap[t.date] = (dayMap[t.date] || 0) + pnl;
+            });
+            const total = list.length;
+            const winRate = total ? (wins / total) * 100 : 0;
+            const pf = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? 9.99 : 0);
+            const avgWin = wins ? grossWin / wins : 0;
+            const avgLoss = losses ? grossLoss / losses : 0;
+            const avgRatio = avgLoss > 0 ? avgWin / avgLoss : (avgWin > 0 ? 3.0 : 0);
+            const days = Object.values(dayMap);
+            const greenDays = days.filter(v => v > 0).length;
+            const dayWinRate = days.length ? (greenDays / days.length) * 100 : 0;
+
+            const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+            let eq = 0, peak = 0, maxDD = 0;
+            sorted.forEach(t => {
+                eq += Number(t.netPnl) || 0;
+                if (eq > peak) peak = eq;
+                const dd = peak - eq;
+                if (dd > maxDD) maxDD = dd;
+            });
+            const recFactor = maxDD > 0 ? Math.max(0, netPnl / maxDD) : (netPnl > 0 ? 5 : 0);
+
+            const sWin = Math.min(100, Math.round(winRate));
+            const sPF = Math.min(100, Math.round((pf / 3) * 100));
+            const sAvg = Math.min(100, Math.round((avgRatio / 3) * 100));
+            const sRec = Math.min(100, Math.round((recFactor / 5) * 100));
+            const sCon = Math.min(100, Math.round(dayWinRate));
+            const zellaScore = total ? Math.round((sWin + sPF + sAvg + sRec + sCon) / 5) : 0;
+
+            return { netPnl, grossWin, grossLoss, wins, losses, bes, total, winRate, pf, avgWin, avgLoss, avgRatio, greenDays, totalDays: days.length, dayWinRate, maxDD, zellaAxes: [sWin, sPF, sAvg, sRec, sCon], zellaScore };
+        }
+
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            const cls = type === 'error' ? 'bg-rose-950/95 border-rose-700 text-rose-200' : 'bg-[#161e2e] border-indigo-500/50 text-indigo-200';
+            el.className = `pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-xl border shadow-xl text-xs font-medium transition-all duration-300 ${cls}`;
+            el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4"></i><span>${esc(msg)}</span>`;
+            c.appendChild(el);
+            lucide.createIcons({ nodes: [el] });
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2500);
+        }
+
+        function destroyChart(key) {
+            if (charts[key]) { charts[key].destroy(); delete charts[key]; }
+        }
+
+        // ============================================================
+        // SVG GAUGES
+        // ============================================================
+        function renderDonutSVG(wins, losses, bes) {
+            const total = wins + losses + bes || 1;
+            const r = 24, circ = 2 * Math.PI * r;
+            const wLen = (wins / total) * circ;
+            const lLen = (losses / total) * circ;
+            const bLen = (bes / total) * circ;
+            return `<svg viewBox="0 0 60 60" class="w-full h-full -rotate-90">
+                <circle cx="30" cy="30" r="${r}" fill="none" stroke="#263147" stroke-width="6"/>
+                <circle cx="30" cy="30" r="${r}" fill="none" stroke="#10b981" stroke-width="6" stroke-dasharray="${wLen} ${circ}" stroke-dashoffset="0"/>
+                <circle cx="30" cy="30" r="${r}" fill="none" stroke="#ef4444" stroke-width="6" stroke-dasharray="${lLen} ${circ}" stroke-dashoffset="${-wLen}"/>
+                <circle cx="30" cy="30" r="${r}" fill="none" stroke="#64748b" stroke-width="6" stroke-dasharray="${bLen} ${circ}" stroke-dashoffset="${-(wLen + lLen)}"/>
+            </svg>`;
+        }
+        function renderArcSVG(pct, color = '#6366f1') {
+            const clamped = Math.max(0, Math.min(100, pct));
+            const r = 24, circ = 2 * Math.PI * r;
+            const len = (clamped / 100) * circ;
+            return `<svg viewBox="0 0 60 60" class="w-full h-full -rotate-90">
+                <circle cx="30" cy="30" r="${r}" fill="none" stroke="#263147" stroke-width="6"/>
+                <circle cx="30" cy="30" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${len} ${circ}"/>
+            </svg>`;
+        }
+
+        // ============================================================
+        // DASHBOARD RISK & ALLOCATION RENDERER
+        // ============================================================
+        function renderDashboardRiskPanel() {
+            const panel = document.getElementById('dashboardRiskAllocationPanel');
+            if (!accounts.length) { panel.innerHTML = ''; return; }
+
+            const targetAccounts = selectedAccountId === 'ALL'
+                ? accounts
+                : accounts.filter(a => a.id === selectedAccountId);
+
+            const cards = targetAccounts.map(acc => {
+                const m = getAccountMetrics(acc);
+                const badgeCls = m.computedStatus === 'Breached / Max Loss Hit'
+                    ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                    : m.computedStatus === 'Passed' || m.computedStatus === 'Payout Ready'
+                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                        : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
+
+                const ddBarColor = m.maxLossUsedPct >= 80 ? 'bg-rose-500' : m.maxLossUsedPct >= 50 ? 'bg-amber-400' : 'bg-indigo-500';
+
+                return `<div class="bg-[#0b0f19] border border-[#263147] rounded-xl p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-bold text-white">${esc(acc.name)}</div>
+                            <div class="text-[10px] font-mono text-slate-400">${acc.type} • Equity: <span class="text-white">${fmtMoney(m.currentEquity)}</span></div>
+                        </div>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badgeCls} shrink-0">${esc(m.computedStatus)}</span>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] font-mono mb-1">
+                            <span class="text-slate-400">Max Loss Used (${m.maxLossUsedPct.toFixed(0)}%)</span>
+                            <span class="text-emerald-400">Buffer: ${fmtMoney(m.remainingMaxLoss)}</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-[#161e2e] overflow-hidden">
+                            <div class="h-full ${ddBarColor} transition-all duration-300" style="width: ${m.maxLossUsedPct}%"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[11px] font-mono mb-1">
+                            <span class="text-slate-400">Profit Target (${m.targetPct.toFixed(0)}%)</span>
+                            <span class="text-slate-300">${fmtMoney(m.netPnl, true)} / ${fmtMoney(m.target)}</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-[#161e2e] overflow-hidden">
+                            <div class="h-full bg-emerald-500 transition-all duration-300" style="width: ${m.targetPct}%"></div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-[#263147]/70 flex items-center justify-between text-[11px] font-mono">
+                        <span class="text-slate-400">Daily Left: <strong class="text-white">${fmtMoney(m.remainingDailyLoss)}</strong></span>
+                        <span class="text-indigo-300">Max Alloc: <strong>${fmtMoney(m.safeMaxAlloc)}</strong></span>
+                    </div>
+                </div>`;
+            }).join('');
+
+            panel.innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-semibold text-white">Max Loss & Risk Allocation</h2>
+                        <p class="text-xs text-slate-400">Live drawdown protection, profit target progress, and per-trade allocation guardrails</p>
+                    </div>
+                    <button onclick="switchView('accounts')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium cursor-pointer self-start sm:self-auto">Manage Accounts →</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">${cards}</div>`;
+        }
+
+        // ============================================================
+        // VIEW 1: DASHBOARD
+        // ============================================================
+        function renderDashboard() {
+            const list = getFilteredByRangeAndSearch();
+            const st = computeStats(list);
+            const allSt = computeStats(selectedAccountId === 'ALL' ? trades : trades.filter(t => t.accountId === selectedAccountId));
+            const baseBal = getActiveAccountBaseBalance();
+            document.getElementById('sidebarBalance').textContent = fmtMoney(baseBal + allSt.netPnl);
+
+            const pnlEl = document.getElementById('kpiNetPnl');
+            pnlEl.textContent = fmtMoney(st.netPnl, true);
+            pnlEl.className = `text-2xl font-bold font-mono ${st.netPnl > 0 ? 'text-emerald-400' : st.netPnl < 0 ? 'text-rose-400' : 'text-white'}`;
+
+            const pct = baseBal > 0 ? (st.netPnl / baseBal) * 100 : 0;
+            const pctEl = document.getElementById('kpiNetPnlPct');
+            pctEl.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+            pctEl.className = `text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded ${pct >= 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}`;
+            document.getElementById('kpiTotalTrades').textContent = `${st.total} trade${st.total === 1 ? '' : 's'}`;
+
+            document.getElementById('kpiWinRate').textContent = `${st.winRate.toFixed(1)}%`;
+            document.getElementById('kpiWLCounts').textContent = `${st.wins}W • ${st.losses}L • ${st.bes}BE`;
+            document.getElementById('gaugeWinRate').innerHTML = renderDonutSVG(st.wins, st.losses, st.bes);
+
+            document.getElementById('kpiPF').textContent = st.pf >= 9.99 ? '∞' : st.pf.toFixed(2);
+            document.getElementById('kpiGross').textContent = `${fmtShort(st.grossWin)} / ${fmtShort(-st.grossLoss)}`;
+            document.getElementById('gaugePF').innerHTML = renderArcSVG(Math.min(100, (st.pf / 3) * 100), st.pf >= 1.5 ? '#10b981' : '#ef4444');
+
+            document.getElementById('kpiDayWin').textContent = `${st.dayWinRate.toFixed(1)}%`;
+            document.getElementById('kpiDayCounts').textContent = `${st.greenDays} / ${st.totalDays} green`;
+            document.getElementById('gaugeDayWin').innerHTML = renderArcSVG(st.dayWinRate, '#6366f1');
+
+            const sumAvg = st.avgWin + st.avgLoss || 1;
+            document.getElementById('kpiAvgRatio').textContent = st.avgRatio.toFixed(2);
+            document.getElementById('barAvgWin').style.width = `${(st.avgWin / sumAvg) * 100}%`;
+            document.getElementById('barAvgLoss').style.width = `${(st.avgLoss / sumAvg) * 100}%`;
+            document.getElementById('kpiAvgWinVal').textContent = fmtShort(st.avgWin);
+            document.getElementById('kpiAvgLossVal').textContent = fmtShort(-st.avgLoss);
+
+            renderDashboardRiskPanel();
+
+            // Equity Curve
+            destroyChart('dashEq');
+            const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+            const labels = ['Start'], data = [0];
+            let cum = 0;
+            sorted.forEach(t => { cum += Number(t.netPnl) || 0; labels.push(t.date.slice(5)); data.push(Number(cum.toFixed(2))); });
+            const eqCtx = document.getElementById('dashboardEquityChart').getContext('2d');
+            const isPos = cum >= 0;
+            const grad = eqCtx.createLinearGradient(0, 0, 0, 280);
+            grad.addColorStop(0, isPos ? 'rgba(99, 102, 241, 0.35)' : 'rgba(239, 68, 68, 0.3)');
+            grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+            charts.dashEq = new Chart(eqCtx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [{
+                        data,
+                        borderColor: isPos ? '#6366f1' : '#ef4444',
+                        borderWidth: 2.5,
+                        backgroundColor: grad,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 2.5,
+                        pointHoverRadius: 5,
+                        pointBackgroundColor: '#0f172a',
+                        pointBorderColor: isPos ? '#818cf8' : '#ef4444'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0b0f19', borderColor: '#263147', borderWidth: 1, callbacks: { label: c => ` ${fmtMoney(c.parsed.y, true)}` } } },
+                    scales: {
+                        x: { grid: { color: 'rgba(38,49,71,0.55)' }, ticks: { color: '#64748b', font: { size: 10, family: 'JetBrains Mono' }, maxTicksLimit: 8 } },
+                        y: { grid: { color: 'rgba(38,49,71,0.55)' }, ticks: { color: '#64748b', font: { size: 10, family: 'JetBrains Mono' }, callback: v => '$' + v.toLocaleString() } }
+                    }
+                }
+            });
+
+            // Zella Score Radar
+            document.getElementById('zellaScoreNum').textContent = st.zellaScore;
+            destroyChart('radar');
+            charts.radar = new Chart(document.getElementById('zellaRadarChart').getContext('2d'), {
+                type: 'radar',
+                data: {
+                    labels: ['Win %', 'Profit Factor', 'Avg W/L', 'Recovery', 'Consistency'],
+                    datasets: [{
+                        data: st.zellaAxes,
+                        backgroundColor: 'rgba(124, 58, 237, 0.28)',
+                        borderColor: '#7c3aed',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#a78bfa',
+                        pointRadius: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        r: {
+                            min: 0, max: 100,
+                            grid: { color: '#263147' },
+                            angleLines: { color: '#263147' },
+                            ticks: { display: false },
+                            pointLabels: { color: '#94a3b8', font: { size: 10, weight: '600' } }
+                        }
+                    }
+                }
+            });
+
+            renderCalendar(list);
+            renderRecentTrades(list);
+        }
+
+        function renderCalendar(scopedTrades = null) {
+            const sourceTrades = scopedTrades || getFilteredByRangeAndSearch();
+            const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            document.getElementById('calMonthLabel').textContent = `${months[calMonth]} ${calYear}`;
+
+            const firstDay = new Date(calYear, calMonth, 1).getDay();
+            const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+            const byDay = {};
+            let monthPnl = 0;
+
+            sourceTrades.forEach(t => {
+                const [ty, tm] = t.date.split('-').map(Number);
+                if (ty === calYear && tm === calMonth + 1) {
+                    if (!byDay[t.date]) byDay[t.date] = { pnl: 0, count: 0 };
+                    byDay[t.date].pnl += Number(t.netPnl) || 0;
+                    byDay[t.date].count++;
+                    monthPnl += Number(t.netPnl) || 0;
+                }
+            });
+
+            const mEl = document.getElementById('calMonthPnl');
+            mEl.textContent = fmtMoney(monthPnl, true);
+            mEl.className = `text-xs font-mono font-semibold px-2 py-0.5 rounded ${monthPnl >= 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}`;
+
+            const grid = document.getElementById('calendarGrid');
+            grid.innerHTML = '';
+            let dayNum = 1;
+            const weeks = Math.ceil((firstDay + daysInMonth) / 7);
+
+            for (let w = 0; w < weeks; w++) {
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-8 gap-1.5';
+                let wPnl = 0, wCnt = 0;
+
+                for (let d = 0; d < 7; d++) {
+                    if ((w === 0 && d < firstDay) || dayNum > daysInMonth) {
+                        row.innerHTML += `<div class="calendar-cell rounded-xl bg-[#0b0f19]/40 border border-[#263147]/30"></div>`;
+                    } else {
+                        const dk = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                        const info = byDay[dk];
+                        let cls = 'bg-[#0b0f19] border-[#263147]/80 hover:border-slate-500';
+                        let inner = '';
+                        if (info) {
+                            wPnl += info.pnl; wCnt += info.count;
+                            if (info.pnl > 0) cls = 'bg-emerald-500/12 border-emerald-500/40 hover:border-emerald-400 cursor-pointer';
+                            else if (info.pnl < 0) cls = 'bg-rose-500/12 border-rose-500/40 hover:border-rose-400 cursor-pointer';
+                            else cls = 'bg-slate-500/10 border-slate-500/40 cursor-pointer';
+                            inner = `<div class="text-xs font-mono font-bold ${info.pnl > 0 ? 'text-emerald-400' : info.pnl < 0 ? 'text-rose-400' : 'text-slate-300'}">${fmtShort(info.pnl)}</div>
+                                     <div class="text-[10px] text-slate-400">${info.count}t</div>`;
+                        }
+                        const clickAttr = info ? `onclick="openDayModal('${dk}')"` : '';
+                        row.innerHTML += `<div ${clickAttr} class="calendar-cell rounded-xl border p-2 flex flex-col justify-between ${cls}">
+                            <div class="text-[10px] font-mono text-slate-400 text-right">${dayNum}</div>
+                            <div class="text-center">${inner}</div>
+                        </div>`;
+                        dayNum++;
+                    }
+                }
+                const wCls = wCnt === 0 ? 'bg-[#0b0f19]/60 border-[#263147]/50 text-slate-600'
+                    : wPnl >= 0 ? 'bg-indigo-500/10 border-indigo-500/35 text-emerald-400'
+                    : 'bg-rose-500/10 border-rose-500/35 text-rose-400';
+                row.innerHTML += `<div class="calendar-cell rounded-xl border p-2 flex flex-col items-center justify-center ${wCls}">
+                    <div class="text-[9px] uppercase tracking-wider text-slate-400">W${w + 1}</div>
+                    <div class="text-xs font-mono font-bold mt-0.5">${wCnt ? fmtShort(wPnl) : '—'}</div>
+                    <div class="text-[9px] text-slate-400">${wCnt ? wCnt + 't' : ''}</div>
+                </div>`;
+                grid.appendChild(row);
+            }
+        }
+
+        function renderRecentTrades(list) {
+            const recent = [...list].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
+            document.getElementById('recentTradesBody').innerHTML = recent.map(t => {
+                const p = Number(t.netPnl) || 0;
+                const rCls = t.result === 'TP' ? 'bg-emerald-500/15 text-emerald-400' : t.result === 'SL' ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-500/15 text-slate-300';
+                const primaryUrl = getPrimaryPhotoUrl(t);
+                const thumb = primaryUrl
+                    ? `<img src="${primaryUrl}" onclick="event.stopPropagation(); openLightbox('${primaryUrl}')" class="w-6 h-6 rounded object-cover border border-[#263147] cursor-pointer">`
+                    : `<span class="text-slate-600">—</span>`;
+                return `<tr onclick="openTradeModal('${t.id}')" class="hover:bg-[#1c263b] cursor-pointer transition-colors">
+                    <td class="py-2.5"><div class="font-bold text-white">${esc(t.pair)}</div><div class="text-[10px] font-mono text-slate-500">${t.date.slice(5)}</div></td>
+                    <td class="py-2.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${rCls}">${t.result}</span></td>
+                    <td class="py-2.5">${thumb}</td>
+                    <td class="py-2.5 text-right font-mono font-semibold ${p > 0 ? 'text-emerald-400' : p < 0 ? 'text-rose-400' : 'text-slate-300'}">${fmtMoney(p, true)}</td>
+                </tr>`;
+            }).join('') || `<tr><td colspan="4" class="py-6 text-center text-slate-500">No trades yet.</td></tr>`;
+        }
+
+        // ============================================================
+        // VIEW 2: DAILY JOURNAL
+        // ============================================================
+        function renderDailyJournal() {
+            const list = getFilteredByRangeAndSearch();
+            const container = document.getElementById('dailyJournalContainer');
+            const groups = {};
+            list.forEach(t => { if (!groups[t.date]) groups[t.date] = []; groups[t.date].push(t); });
+            const dates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+            if (!dates.length) {
+                container.innerHTML = `<div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-10 text-center text-slate-500 text-sm">No trading days match your current filter.</div>`;
+                return;
+            }
+
+            container.innerHTML = dates.map((dk, idx) => {
+                const dt = groups[dk];
+                const st = computeStats(dt);
+                const note = dailyNotes[dk] || '';
+                const open = idx === 0;
+                return `<div class="bg-[#161e2e] border border-[#263147] rounded-2xl overflow-hidden">
+                    <button onclick="toggleJournal('${dk}')" class="w-full p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#1c263b] transition-colors cursor-pointer text-left">
+                        <div class="flex items-center gap-3">
+                            <span class="text-sm font-bold font-mono text-white">${dk}</span>
+                            <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full ${st.netPnl >= 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}">${fmtMoney(st.netPnl, true)}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-4 text-[11px] font-mono text-slate-400">
+                            <span>Win%: <strong class="text-white">${st.winRate.toFixed(0)}%</strong></span>
+                            <span>Trades: <strong class="text-white">${st.total}</strong></span>
+                            <i data-lucide="chevron-down" id="jChev-${dk}" class="w-4 h-4 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}"></i>
+                        </div>
+                    </button>
+                    <div id="jBody-${dk}" class="${open ? '' : 'hidden'} border-t border-[#263147] p-4 sm:p-5 space-y-4 bg-[#0b0f19]/40">
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-xs font-semibold text-slate-300">Daily Review Notes</span>
+                                <span id="jSaved-${dk}" class="text-[10px] text-emerald-400 opacity-0 transition-opacity">Saved ✓</span>
+                            </div>
+                            <textarea oninput="saveDailyNote('${dk}', this.value)" rows="3" placeholder="How was your discipline, focus, and execution?" class="w-full bg-[#161e2e] border border-[#263147] rounded-xl p-3 text-xs text-white focus:outline-none focus:border-indigo-500 resize-none">${esc(note)}</textarea>
+                        </div>
+                        <div class="overflow-x-auto bg-[#161e2e] border border-[#263147] rounded-xl">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="text-slate-400 border-b border-[#263147] bg-[#0b0f19]/60">
+                                        <th class="py-2.5 px-3">Pair</th><th class="py-2.5 px-3">Dir</th><th class="py-2.5 px-3">Result</th><th class="py-2.5 px-3">Playbook</th><th class="py-2.5 px-3">Screenshots</th><th class="py-2.5 px-3 text-right">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-[#263147]/60">
+                                    ${dt.map(t => {
+                                        const p = Number(t.netPnl) || 0;
+                                        const rCls = t.result === 'TP' ? 'bg-emerald-500/15 text-emerald-400' : t.result === 'SL' ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-500/15 text-slate-300';
+                                        const urls = getAllPhotoUrls(t);
+                                        const thumbs = urls.map(src => `<img src="${src}" onclick="event.stopPropagation(); openLightbox('${src}')" class="w-7 h-7 rounded object-cover border border-[#263147] cursor-pointer">`).join('');
+                                        return `<tr onclick="openTradeModal('${t.id}')" class="hover:bg-[#1c263b] cursor-pointer">
+                                            <td class="py-2.5 px-3 font-bold text-white">${esc(t.pair)}</td>
+                                            <td class="py-2.5 px-3 text-slate-300">${t.direction}</td>
+                                            <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${rCls}">${t.result}</span></td>
+                                            <td class="py-2.5 px-3 text-indigo-300">${esc(t.playbook || '—')}</td>
+                                            <td class="py-2.5 px-3"><div class="flex gap-1">${thumbs || '<span class="text-slate-600">—</span>'}</div></td>
+                                            <td class="py-2.5 px-3 text-right font-mono font-semibold ${p > 0 ? 'text-emerald-400' : p < 0 ? 'text-rose-400' : 'text-slate-300'}">${fmtMoney(p, true)}</td>
+                                        </tr>`;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+            lucide.createIcons({ nodes: [container] });
+        }
+        function toggleJournal(dk) {
+            const body = document.getElementById(`jBody-${dk}`);
+            const chev = document.getElementById(`jChev-${dk}`);
+            const hidden = body.classList.toggle('hidden');
+            chev.classList.toggle('rotate-180', !hidden);
+        }
+        async function saveDailyNote(dk, val) {
+            dailyNotes[dk] = val;
+            await saveDailyNoteToDB(dk, val);
+            const el = document.getElementById(`jSaved-${dk}`);
+            if (el) { el.style.opacity = '1'; setTimeout(() => el.style.opacity = '0', 1200); }
+        }
+
+        // ============================================================
+        // VIEW 3: TRADES LOG
+        // ============================================================
+        function populateLogFilters() {
+            const pairs = [...new Set(trades.map(t => t.pair))].sort();
+            const pSel = document.getElementById('filterPair');
+            const curP = pSel.value;
+            pSel.innerHTML = `<option value="ALL">All Pairs</option>` + pairs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+            if (pairs.includes(curP)) pSel.value = curP;
+
+            const pbSel = document.getElementById('filterPlaybook');
+            const curPb = pbSel.value;
+            pbSel.innerHTML = `<option value="ALL">All Playbooks</option>` + playbooks.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
+            pbSel.value = curPb || 'ALL';
+        }
+
+        function renderTradesLog() {
+            populateLogFilters();
+            const q = document.getElementById('tradeSearchInput').value.trim().toLowerCase();
+            const pairF = document.getElementById('filterPair').value;
+            const dirF = document.getElementById('filterDirection').value;
+            const resF = document.getElementById('filterResult').value;
+            const pbF = document.getElementById('filterPlaybook').value;
+
+            const base = getFilteredByRangeAndSearch();
+            const filtered = base.sort((a, b) => b.date.localeCompare(a.date)).filter(t => {
+                if (pairF !== 'ALL' && t.pair !== pairF) return false;
+                if (dirF !== 'ALL' && t.direction !== dirF) return false;
+                if (resF !== 'ALL' && t.result !== resF) return false;
+                if (pbF !== 'ALL' && t.playbook !== pbF) return false;
+                if (q) {
+                    const hay = `${t.pair} ${t.notes || ''} ${t.playbook || ''} ${t.result}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            const tbody = document.getElementById('tradesLogBody');
+            const empty = document.getElementById('tradesLogEmpty');
+            if (!filtered.length) { tbody.innerHTML = ''; empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map(t => {
+                const p = Number(t.netPnl) || 0;
+                const dCls = t.direction === 'Long' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25' : 'bg-rose-500/10 text-rose-400 border-rose-500/25';
+                const rCls = t.result === 'TP' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : t.result === 'SL' ? 'bg-rose-500/15 text-rose-400 border-rose-500/30' : 'bg-slate-500/15 text-slate-300 border-slate-500/30';
+                const urls = getAllPhotoUrls(t);
+                const count = urls.length;
+                const thumbHtml = count
+                    ? `<button onclick="openLightbox('${urls[0]}')" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0b0f19] border border-[#263147] hover:border-indigo-400 cursor-pointer">
+                         <img src="${urls[0]}" class="w-5 h-5 rounded object-cover">
+                         <span class="text-[11px] font-mono text-slate-300">${count}</span>
+                       </button>`
+                    : `<span class="text-slate-600">—</span>`;
+
+                return `<tr class="hover:bg-[#1c263b] transition-colors">
+                    <td class="py-3 px-4 font-mono text-slate-400 whitespace-nowrap">${t.date}</td>
+                    <td class="py-3 px-4 font-bold text-white whitespace-nowrap">${esc(t.pair)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-semibold border ${dCls}">${t.direction}</span></td>
+                    <td class="py-3 px-4 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-bold border ${rCls}">${t.result}</span></td>
+                    <td class="py-3 px-4 text-right font-mono font-semibold whitespace-nowrap ${p > 0 ? 'text-emerald-400' : p < 0 ? 'text-rose-400' : 'text-slate-300'}">${fmtMoney(p, true)}</td>
+                    <td class="py-3 px-4 text-indigo-300 whitespace-nowrap">${esc(t.playbook || '—')}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">${thumbHtml}</td>
+                    <td class="py-3 px-4 text-center whitespace-nowrap">
+                        <button onclick="openTradeModal('${t.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/10 cursor-pointer" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="deleteTrade('${t.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </td>
+                </tr>`;
+            }).join('');
+            lucide.createIcons({ nodes: [tbody] });
+        }
+
+        // ============================================================
+        // VIEW 4: FUNDED & EVAL ACCOUNTS MANAGER
+        // ============================================================
+        function renderAccountsView() {
+            const grid = document.getElementById('accountsGrid');
+            if (!accounts.length) {
+                grid.innerHTML = `<div class="col-span-full bg-[#161e2e] border border-[#263147] rounded-2xl p-10 text-center text-slate-500 text-sm">No accounts added yet. Click "Add Account" to create an Evaluation or Funded account.</div>`;
+                return;
+            }
+
+            grid.innerHTML = accounts.map(acc => {
+                const m = getAccountMetrics(acc);
+                const statusBadge = m.computedStatus === 'Breached / Max Loss Hit'
+                    ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                    : m.computedStatus === 'Passed' || m.computedStatus === 'Payout Ready'
+                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                        : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
+                const typeBadge = acc.type === 'Evaluation'
+                    ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+                    : acc.type === 'Funded'
+                        ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                        : 'bg-slate-500/15 text-slate-300 border-slate-500/30';
+
+                const ddColor = m.maxLossUsedPct >= 80 ? 'bg-rose-500' : m.maxLossUsedPct >= 50 ? 'bg-amber-400' : 'bg-indigo-500';
+
+                return `<div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-sm font-bold text-white">${esc(acc.name)}</h3>
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${typeBadge}">${esc(acc.type)}</span>
+                                </div>
+                                <span class="inline-block mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusBadge}">${esc(m.computedStatus)}</span>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="openAccountModal('${acc.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-400 hover:bg-white/5 cursor-pointer" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                <button onclick="deleteAccount('${acc.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/5 cursor-pointer" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 bg-[#0b0f19] border border-[#263147] rounded-xl p-3 font-mono">
+                            <div><div class="text-[10px] text-slate-500">Current Equity</div><div class="text-sm font-bold text-white">${fmtMoney(m.currentEquity)}</div></div>
+                            <div><div class="text-[10px] text-slate-500">Net P&L</div><div class="text-sm font-bold ${m.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtMoney(m.netPnl, true)}</div></div>
+                            <div><div class="text-[10px] text-slate-500">Max Loss Buffer</div><div class="text-xs font-bold text-emerald-400">${fmtMoney(m.remainingMaxLoss)} <span class="text-slate-500">/ ${fmtMoney(m.maxLossCap)}</span></div></div>
+                            <div><div class="text-[10px] text-slate-500">Safe Trade Alloc</div><div class="text-xs font-bold text-indigo-400">${fmtMoney(m.safeMaxAlloc)} <span class="text-slate-500">(Cap ${fmtMoney(m.riskCap)})</span></div></div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] font-mono mb-1">
+                                <span class="text-slate-400">Max Loss Used</span>
+                                <span class="text-slate-300">${m.maxLossUsedPct.toFixed(1)}%</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-[#0b0f19] overflow-hidden">
+                                <div class="h-full ${ddColor}" style="width: ${m.maxLossUsedPct}%"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] font-mono mb-1">
+                                <span class="text-slate-400">Profit Target</span>
+                                <span class="text-emerald-400">${m.targetPct.toFixed(1)}% (${fmtMoney(m.target)})</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-[#0b0f19] overflow-hidden">
+                                <div class="h-full bg-emerald-500" style="width: ${m.targetPct}%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-[#263147] flex items-center justify-between text-[11px] font-mono text-slate-400">
+                        <span>Daily Loss Cap: <strong class="text-white">${fmtMoney(m.dailyCap)}</strong> (Left: <strong class="text-emerald-400">${fmtMoney(m.remainingDailyLoss)}</strong>)</span>
+                        <span>${m.tradeCount} trades</span>
+                    </div>
+                </div>`;
+            }).join('');
+            lucide.createIcons({ nodes: [grid] });
+        }
+
+        function openAccountModal(editId = null) {
+            document.getElementById('editAccountId').value = editId || '';
+            if (editId) {
+                const a = accounts.find(x => x.id === editId);
+                if (!a) return;
+                document.getElementById('accountModalTitle').textContent = 'Edit Account';
+                document.getElementById('accName').value = a.name;
+                document.getElementById('accType').value = a.type;
+                document.getElementById('accStatus').value = a.status;
+                document.getElementById('accStartBalance').value = a.startingBalance;
+                document.getElementById('accProfitTarget').value = a.profitTarget;
+                document.getElementById('accMaxLoss').value = a.maxLossLimit;
+                document.getElementById('accDailyLoss').value = a.dailyLossLimit;
+                document.getElementById('accMaxTradeRisk').value = a.maxTradeRisk;
+            } else {
+                document.getElementById('accountModalTitle').textContent = 'Add Funded / Eval Account';
+                document.getElementById('accountForm').reset();
+                document.getElementById('accStartBalance').value = '5000';
+                document.getElementById('accProfitTarget').value = '400';
+                document.getElementById('accMaxLoss').value = '250';
+                document.getElementById('accDailyLoss').value = '100';
+                document.getElementById('accMaxTradeRisk').value = '25';
+            }
+            document.getElementById('accountModal').classList.remove('hidden');
+        }
+        function closeAccountModal() { document.getElementById('accountModal').classList.add('hidden'); }
+
+        function deleteAccount(id) {
+            if (accounts.length <= 1) { showToast('At least one account must remain.', 'error'); return; }
+            openConfirmModal('Delete Account?', 'Trades linked to this account will remain in your log.', async () => {
+                accounts = accounts.filter(a => a.id !== id);
+                if (selectedAccountId === id) selectedAccountId = 'ALL';
+                await dbDelete('accounts', id);
+                populateAccountSelectors();
+                renderCurrentView();
+                showToast('Account removed.');
+            });
+        }
+
+        // ============================================================
+        // VIEW 5: PLAYBOOKS
+        // ============================================================
+        function renderPlaybooks() {
+            const list = getFilteredByRangeAndSearch();
+            const grid = document.getElementById('playbooksGrid');
+            grid.innerHTML = playbooks.map(pb => {
+                const pbTrades = list.filter(t => t.playbook === pb.name);
+                const st = computeStats(pbTrades);
+                return `<div class="bg-[#161e2e] border border-[#263147] rounded-2xl p-5 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-1">
+                            <h3 class="text-sm font-bold text-white">${esc(pb.name)}</h3>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="openPlaybookModal('${pb.id}')" class="p-1 text-slate-400 hover:text-indigo-400 cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                <button onclick="deletePlaybook('${pb.id}')" class="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-4">${esc(pb.description || '')}</p>
+                        <div class="grid grid-cols-2 gap-3 bg-[#0b0f19] border border-[#263147] rounded-xl p-3 font-mono">
+                            <div><div class="text-[10px] text-slate-500">Net P&L</div><div class="text-sm font-bold ${st.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtMoney(st.netPnl, true)}</div></div>
+                            <div><div class="text-[10px] text-slate-500">Win %</div><div class="text-sm font-bold text-white">${st.winRate.toFixed(1)}%</div></div>
+                            <div><div class="text-[10px] text-slate-500">Profit Factor</div><div class="text-sm font-bold text-indigo-400">${st.pf >= 9.99 ? '∞' : st.pf.toFixed(2)}</div></div>
+                            <div><div class="text-[10px] text-slate-500">Total Trades</div><div class="text-sm font-bold text-white">${st.total}</div></div>
+                        </div>
+                    </div>
+                    ${(pb.rules && pb.rules.length) ? `
+                        <div class="pt-3 border-t border-[#263147]">
+                            <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1.5">Checklist</div>
+                            <ul class="space-y-1 text-xs text-slate-300">
+                                ${pb.rules.map(r => `<li class="flex items-start gap-2"><span class="text-indigo-400">•</span><span>${esc(r)}</span></li>`).join('')}
+                            </ul>
+                        </div>` : ''}
+                </div>`;
+            }).join('');
+            lucide.createIcons({ nodes: [grid] });
+        }
+
+        // ============================================================
+        // VIEW 6: REPORTS / ANALYTICS
+        // ============================================================
+        function renderAnalytics() {
+            const list = getFilteredByRangeAndSearch();
+            const barOpts = (horizontal = false) => ({
+                indexAxis: horizontal ? 'y' : 'x',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0b0f19', borderColor: '#263147', borderWidth: 1, callbacks: { label: c => ` ${fmtMoney(horizontal ? c.parsed.x : c.parsed.y, true)}` } } },
+                scales: {
+                    x: { grid: { color: 'rgba(38,49,71,0.5)' }, ticks: { color: '#64748b', font: { size: 10, family: 'JetBrains Mono' } } },
+                    y: { grid: { color: 'rgba(38,49,71,0.5)' }, ticks: { color: '#64748b', font: { size: 10, family: 'JetBrains Mono' } } }
+                }
+            });
+
+            const pairMap = {};
+            list.forEach(t => { pairMap[t.pair] = (pairMap[t.pair] || 0) + (Number(t.netPnl) || 0); });
+            const pLabels = Object.keys(pairMap), pVals = pLabels.map(k => pairMap[k]);
+            destroyChart('byPair');
+            charts.byPair = new Chart(document.getElementById('chartByPair'), {
+                type: 'bar',
+                data: { labels: pLabels, datasets: [{ data: pVals, backgroundColor: pVals.map(v => v >= 0 ? '#10b981' : '#ef4444'), borderRadius: 6 }] },
+                options: barOpts(false)
+            });
+
+            const dNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const dVals = [0, 0, 0, 0, 0, 0, 0];
+            list.forEach(t => { dVals[new Date(t.date + 'T12:00:00').getDay()] += Number(t.netPnl) || 0; });
+            destroyChart('byDay');
+            charts.byDay = new Chart(document.getElementById('chartByDay'), {
+                type: 'bar',
+                data: { labels: dNames, datasets: [{ data: dVals, backgroundColor: dVals.map(v => v >= 0 ? '#6366f1' : '#ef4444'), borderRadius: 6 }] },
+                options: barOpts(false)
+            });
+
+            const pbMap = {};
+            list.forEach(t => { const k = t.playbook || 'Unassigned'; pbMap[k] = (pbMap[k] || 0) + (Number(t.netPnl) || 0); });
+            const pbLabels = Object.keys(pbMap), pbVals = pbLabels.map(k => pbMap[k]);
+            destroyChart('byPb');
+            charts.byPb = new Chart(document.getElementById('chartByPlaybook'), {
+                type: 'bar',
+                data: { labels: pbLabels, datasets: [{ data: pbVals, backgroundColor: pbVals.map(v => v >= 0 ? '#10b981' : '#ef4444'), borderRadius: 6 }] },
+                options: barOpts(true)
+            });
+
+            const st = computeStats(list);
+            destroyChart('breakdown');
+            charts.breakdown = new Chart(document.getElementById('chartBreakdown'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['TP (Win)', 'SL (Loss)', 'BE (Break Even)'],
+                    datasets: [{ data: [st.wins, st.losses, st.bes], backgroundColor: ['#10b981', '#ef4444', '#64748b'], borderColor: '#161e2e', borderWidth: 3 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 11 } } } } }
+            });
+
+            const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+            let eq = 0, peak = 0;
+            const ddLabels = ['Start'], ddVals = [0];
+            sorted.forEach(t => {
+                eq += Number(t.netPnl) || 0;
+                if (eq > peak) peak = eq;
+                ddLabels.push(t.date.slice(5));
+                ddVals.push(-(peak - eq));
+            });
+            destroyChart('drawdown');
+            charts.drawdown = new Chart(document.getElementById('chartDrawdown'), {
+                type: 'line',
+                data: {
+                    labels: ddLabels,
+                    datasets: [{
+                        data: ddVals,
+                        borderColor: '#ef4444',
+                        borderWidth: 2,
+                        backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                        fill: true,
+                        tension: 0.25,
+                        pointRadius: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0b0f19', borderColor: '#263147', borderWidth: 1, callbacks: { label: c => ` Drawdown: ${fmtMoney(c.parsed.y)}` } } },
+                    scales: {
+                        x: { grid: { color: 'rgba(38,49,71,0.5)' }, ticks: { color: '#64748b', font: { size: 10, family: 'JetBrains Mono' }, maxTicksLimit: 10 } },
+                        y: { max: 0, grid: { color: 'rgba(38,49,71,0.5)' }, ticks: { color: '#64748b', font: { size: 10, family: 'JetBrains Mono' }, callback: v => '$' + v.toLocaleString() } }
+                    }
+                }
+            });
+        }
+
+        // ============================================================
+        // NAVIGATION & SIDEBAR
+        // ============================================================
+        const VIEW_TITLES = {
+            dashboard: 'Dashboard',
+            journal: 'Daily Journal',
+            trades: 'Trades Log',
+            accounts: 'Funded & Eval Accounts',
+            playbooks: 'Playbooks',
+            analytics: 'Reports / Analytics'
+        };
+
+        function switchView(view) {
+            currentView = view;
+            document.getElementById('pageTitle').textContent = VIEW_TITLES[view] || 'Dashboard';
+            document.querySelectorAll('.nav-item').forEach(btn => btn.classList.toggle('active', btn.dataset.view === view));
+            ['dashboard', 'journal', 'trades', 'accounts', 'playbooks', 'analytics'].forEach(v => {
+                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+            });
+            renderCurrentView();
+            closeSidebar();
+        }
+        function renderCurrentView() {
+            if (currentView === 'dashboard') renderDashboard();
+            if (currentView === 'journal') renderDailyJournal();
+            if (currentView === 'trades') renderTradesLog();
+            if (currentView === 'accounts') renderAccountsView();
+            if (currentView === 'playbooks') renderPlaybooks();
+            if (currentView === 'analytics') renderAnalytics();
+        }
+        function openSidebar() {
+            document.getElementById('sidebar').classList.remove('-translate-x-full');
+            document.getElementById('sidebarOverlay').classList.remove('hidden');
+        }
+        function closeSidebar() {
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+            document.getElementById('sidebarOverlay').classList.add('hidden');
+        }
+
+        // ============================================================
+        // ADD / EDIT TRADE MODAL & SCREENSHOT COMPRESSION
+        // ============================================================
+        function setPairChip(pair) { document.getElementById('fPair').value = pair; }
+        function setDirToggle(dir) {
+            document.getElementById('fDirection').value = dir;
+            document.querySelectorAll('.dir-btn').forEach(btn => {
+                const active = btn.dataset.dir === dir;
+                if (active && dir === 'Long') btn.className = 'dir-btn py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer bg-emerald-500/15 border-emerald-500/60 text-emerald-400';
+                else if (active && dir === 'Short') btn.className = 'dir-btn py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer bg-rose-500/15 border-rose-500/60 text-rose-400';
+                else btn.className = 'dir-btn py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer bg-[#0b0f19] border-[#263147] text-slate-400';
+            });
+        }
+        function setResToggle(res) {
+            document.getElementById('fResult').value = res;
+            const sign = document.getElementById('fAmountSign');
+            const amt = document.getElementById('fAmount');
+            document.querySelectorAll('.res-btn').forEach(btn => {
+                const active = btn.dataset.res === res;
+                if (active && res === 'TP') btn.className = 'res-btn py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer bg-emerald-500/15 border-emerald-500/60 text-emerald-400';
+                else if (active && res === 'SL') btn.className = 'res-btn py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer bg-rose-500/15 border-rose-500/60 text-rose-400';
+                else if (active && res === 'BE') btn.className = 'res-btn py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer bg-slate-500/20 border-slate-400/50 text-slate-200';
+                else btn.className = 'res-btn py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer bg-[#0b0f19] border-[#263147] text-slate-400';
+            });
+            if (res === 'TP') { sign.textContent = '+$'; sign.className = 'absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-bold text-sm text-emerald-400'; amt.disabled = false; }
+            else if (res === 'SL') { sign.textContent = '-$'; sign.className = 'absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-bold text-sm text-rose-400'; amt.disabled = false; }
+            else { sign.textContent = '$'; sign.className = 'absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-bold text-sm text-slate-400'; amt.value = '0'; amt.disabled = true; }
+            updateTradeRiskBanner();
+        }
+        function populatePlaybookSelect(selected = '') {
+            document.getElementById('fPlaybook').innerHTML = playbooks.map(p => `<option value="${esc(p.name)}" ${p.name === selected ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+        }
+
+        function compressImage(file, maxW = 1000, quality = 0.72) {
+            return new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const c = document.createElement('canvas');
+                        let w = img.width, h = img.height;
+                        if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+                        c.width = w; c.height = h;
+                        c.getContext('2d').drawImage(img, 0, 0, w, h);
+                        c.toBlob(blob => {
+                            const finalBlob = blob || dataUrlToBlob(c.toDataURL('image/jpeg', quality));
+                            resolve({ blob: finalBlob, url: trackObjectUrl(URL.createObjectURL(finalBlob)) });
+                        }, 'image/jpeg', quality);
+                    };
+                    img.onerror = () => resolve({ blob: file, url: trackObjectUrl(URL.createObjectURL(file)) });
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderScreenshotPreviews() {
+            document.getElementById('screenshotPreviews').innerHTML = uploadedScreenshots.map((item, i) => {
+                const src = typeof item === 'string' ? item : item.url;
+                return `<div class="relative rounded-lg overflow-hidden border border-[#263147] aspect-square bg-[#0b0f19]">
+                    <img src="${src}" onclick="openLightbox('${src}')" class="w-full h-full object-cover cursor-pointer">
+                    <button type="button" onclick="removeScreenshot(${i})" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/75 text-white hover:bg-rose-600 flex items-center justify-center text-xs cursor-pointer">✕</button>
+                </div>`;
+            }).join('');
+        }
+
+        function removeScreenshot(idx) {
+            const removed = uploadedScreenshots[idx];
+            if (removed && removed.url && removed.url.startsWith('blob:')) {
+                try { URL.revokeObjectURL(removed.url); } catch (_) {}
+                activeObjectUrls.delete(removed.url);
+            }
+            uploadedScreenshots.splice(idx, 1);
+            renderScreenshotPreviews();
+        }
+
+        async function handleFiles(files) {
+            const imgs = Array.from(files).filter(f => f.type.startsWith('image/'));
+            for (const f of imgs) {
+                const compressed = await compressImage(f);
+                uploadedScreenshots.push(compressed);
+            }
+            renderScreenshotPreviews();
+            if (imgs.length) showToast(`${imgs.length} screenshot${imgs.length > 1 ? 's' : ''} compressed & added.`);
+        }
+
+        function openTradeModal(editId = null) {
+            populateAccountSelectors();
+            document.getElementById('editTradeId').value = editId || '';
+            if (editId) {
+                const t = trades.find(x => x.id === editId);
+                if (!t) return;
+                document.getElementById('tradeModalTitle').textContent = 'Edit Trade';
+                document.getElementById('fAccount').value = t.accountId || (accounts[0]?.id || '');
+                document.getElementById('fPair').value = t.pair;
+                document.getElementById('fDate').value = t.date;
+                setDirToggle(t.direction);
+                setResToggle(t.result);
+                document.getElementById('fAmount').value = Math.abs(Number(t.amount ?? t.netPnl) || 0);
+                populatePlaybookSelect(t.playbook);
+                document.getElementById('fNotes').value = t.notes || '';
+                uploadedScreenshots = (t._resolvedShots || []).map(s => ({ id: s.id, url: s.url }));
+            } else {
+                document.getElementById('tradeModalTitle').textContent = 'Add New Trade';
+                document.getElementById('tradeForm').reset();
+                if (selectedAccountId !== 'ALL') document.getElementById('fAccount').value = selectedAccountId;
+                document.getElementById('fDate').value = new Date().toISOString().slice(0, 10);
+                setDirToggle('Long');
+                setResToggle('TP');
+                populatePlaybookSelect();
+                uploadedScreenshots = [];
+            }
+            renderScreenshotPreviews();
+            updateTradeRiskBanner();
+            document.getElementById('tradeModal').classList.remove('hidden');
+        }
+        function closeTradeModal() { document.getElementById('tradeModal').classList.add('hidden'); }
+
+        function updateTradeRiskBanner() {
+            const banner = document.getElementById('tradeRiskBanner');
+            const accId = document.getElementById('fAccount').value;
+            const acc = accounts.find(a => a.id === accId);
+            if (!acc) { banner.classList.add('hidden'); return; }
+
+            const m = getAccountMetrics(acc);
+            const res = document.getElementById('fResult').value;
+            const amt = Math.abs(parseFloat(document.getElementById('fAmount').value) || 0);
+
+            banner.classList.remove('hidden');
+            if (res === 'SL' && amt > 0) {
+                if (amt > m.remainingMaxLoss) {
+                    banner.className = 'mt-2 p-2.5 rounded-xl border text-[11px] font-mono bg-rose-500/15 border-rose-500/40 text-rose-300';
+                    banner.textContent = `⚠ Max Loss Breach: This ${fmtMoney(amt)} loss exceeds your remaining Max Loss buffer (${fmtMoney(m.remainingMaxLoss)}).`;
+                    return;
+                }
+                if (m.dailyCap > 0 && amt > m.remainingDailyLoss) {
+                    banner.className = 'mt-2 p-2.5 rounded-xl border text-[11px] font-mono bg-amber-500/15 border-amber-500/40 text-amber-300';
+                    banner.textContent = `⚠ Daily Loss Warning: This ${fmtMoney(amt)} loss exceeds remaining daily cap (${fmtMoney(m.remainingDailyLoss)}).`;
+                    return;
+                }
+                if (m.riskCap > 0 && amt > m.riskCap) {
+                    banner.className = 'mt-2 p-2.5 rounded-xl border text-[11px] font-mono bg-amber-500/15 border-amber-500/40 text-amber-300';
+                    banner.textContent = `⚠ Over Allocation: ${fmtMoney(amt)} is above your ${fmtMoney(m.riskCap)} per-trade risk limit.`;
+                    return;
+                }
+            }
+
+            banner.className = 'mt-2 p-2.5 rounded-xl border text-[11px] font-mono bg-[#0b0f19] border-[#263147] text-slate-300';
+            banner.textContent = `Buffer Left: ${fmtMoney(m.remainingMaxLoss)} Max Loss • ${fmtMoney(m.remainingDailyLoss)} Daily • Safe Alloc: ${fmtMoney(m.safeMaxAlloc)}`;
+        }
+
+        function openDayModal(dk) {
+            const list = trades.filter(t => t.date === dk);
+            const total = list.reduce((s, t) => s + (Number(t.netPnl) || 0), 0);
+            document.getElementById('dayModalTitle').textContent = `Trades on ${dk}`;
+            document.getElementById('dayModalSub').textContent = `${list.length} trade(s) • Net P&L: ${fmtMoney(total, true)}`;
+            document.getElementById('dayModalContent').innerHTML = list.map(t => {
+                const p = Number(t.netPnl) || 0;
+                const thumbs = getAllPhotoUrls(t).map(src => `<img src="${src}" onclick="event.stopPropagation(); openLightbox('${src}')" class="w-14 h-10 rounded object-cover border border-[#263147] cursor-pointer">`).join('');
+                return `<div onclick="closeDayModal(); openTradeModal('${t.id}')" class="bg-[#0b0f19] border border-[#263147] hover:border-indigo-500/50 rounded-xl p-3.5 space-y-2 cursor-pointer">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="font-bold text-white">${esc(t.pair)}</span>
+                            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${t.direction === 'Long' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}">${t.direction}</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${t.result === 'TP' ? 'bg-emerald-500/15 text-emerald-400' : t.result === 'SL' ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-500/15 text-slate-300'}">${t.result}</span>
+                        </div>
+                        <span class="font-mono font-bold text-sm ${p > 0 ? 'text-emerald-400' : p < 0 ? 'text-rose-400' : 'text-slate-300'}">${fmtMoney(p, true)}</span>
+                    </div>
+                    ${t.notes ? `<p class="text-xs text-slate-400">${esc(t.notes)}</p>` : ''}
+                    ${thumbs ? `<div class="flex gap-2 pt-1">${thumbs}</div>` : ''}
+                </div>`;
+            }).join('');
+            document.getElementById('dayModal').classList.remove('hidden');
+        }
+        function closeDayModal() { document.getElementById('dayModal').classList.add('hidden'); }
+
+        function openPlaybookModal(editId = null) {
+            document.getElementById('editPlaybookId').value = editId || '';
+            if (editId) {
+                const pb = playbooks.find(x => x.id === editId);
+                if (!pb) return;
+                document.getElementById('playbookModalTitle').textContent = 'Edit Playbook';
+                document.getElementById('pbName').value = pb.name;
+                document.getElementById('pbDesc').value = pb.description || '';
+                document.getElementById('pbRules').value = (pb.rules || []).join('\n');
+            } else {
+                document.getElementById('playbookModalTitle').textContent = 'New Playbook';
+                document.getElementById('playbookForm').reset();
+            }
+            document.getElementById('playbookModal').classList.remove('hidden');
+        }
+        function closePlaybookModal() { document.getElementById('playbookModal').classList.add('hidden'); }
+
+        function deleteTrade(id) {
+            openConfirmModal('Delete Trade?', 'This trade and its attached screenshots will be permanently removed.', async () => {
+                const target = trades.find(t => t.id === id);
+                if (target && Array.isArray(target.screenshotIds)) {
+                    for (const sid of target.screenshotIds) await deleteScreenshotRecord(sid);
+                }
+                trades = trades.filter(t => t.id !== id);
+                await dbDelete('trades', id);
+                renderCurrentView();
+                showToast('Trade deleted.');
+            });
+        }
+        function deletePlaybook(id) {
+            openConfirmModal('Delete Playbook?', 'Trades tagged with this playbook will remain saved.', async () => {
+                playbooks = playbooks.filter(p => p.id !== id);
+                await dbDelete('playbooks', id);
+                renderPlaybooks();
+                showToast('Playbook deleted.');
+            });
+        }
+        function confirmResetData() {
+            openConfirmModal('Reset Demo Data?', 'Restore the 18 sample trades, 3 funded/eval accounts, and 3 playbooks?', async () => {
+                await dbClear('trades');
+                await dbClear('accounts');
+                await dbClear('playbooks');
+                await dbClear('dailyNotes');
+                await dbClear('screenshots');
+                accounts = [...DEFAULT_ACCOUNTS];
+                trades = generateSampleTrades();
+                playbooks = [...DEFAULT_PLAYBOOKS];
+                dailyNotes = {};
+                selectedAccountId = 'ALL';
+                for (const a of accounts) await saveAccountToDB(a);
+                for (const t of trades) {
+                    t._resolvedShots = [];
+                    await saveTradeToDB(t);
+                }
+                for (const p of playbooks) await savePlaybookToDB(p);
+                await dbPut('meta', { key: 'seeded_v1', value: true });
+                populateAccountSelectors();
+                renderCurrentView();
+                showToast('Demo data restored in IndexedDB.');
+            });
+        }
+
+        function openConfirmModal(title, msg, cb) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMsg').textContent = msg;
+            pendingConfirm = cb;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+        function closeConfirmModal() { document.getElementById('confirmModal').classList.add('hidden'); pendingConfirm = null; }
+
+        function openLightbox(src) {
+            document.getElementById('lightboxImg').src = src;
+            document.getElementById('lightboxModal').classList.remove('hidden');
+        }
+        function closeLightbox() {
+            document.getElementById('lightboxModal').classList.add('hidden');
+            document.getElementById('lightboxImg').src = '';
+        }
+
+        // ============================================================
+        // JSON BACKUP / RESTORE & CSV EXPORT
+        // ============================================================
+        async function exportJSONBackup() {
+            const allShots = await dbGetAll('screenshots');
+            const serializedShots = [];
+            for (const s of allShots) {
+                if (s.blob instanceof Blob) {
+                    serializedShots.push({ id: s.id, dataUrl: await blobToDataUrl(s.blob), createdAt: s.createdAt || Date.now() });
+                }
+            }
+            const cleanTrades = trades.map(({ _resolvedShots, ...rest }) => rest);
+            const payload = {
+                app: 'ZellaCloneDB',
+                version: DB_VERSION,
+                exportedAt: new Date().toISOString(),
+                accounts,
+                trades: cleanTrades,
+                playbooks,
+                dailyNotes,
+                profiles,
+                screenshots: serializedShots
+            };
+            const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `zellaclone-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Full JSON backup downloaded!');
+        }
+
+        function triggerJSONRestore() {
+            document.getElementById('jsonRestoreInput').click();
+        }
+
+        async function handleJSONRestoreFile(file) {
+            if (!file) return;
+            try {
+                const text = await file.text();
+                const data = JSON.parse(text);
+                if (!data || !Array.isArray(data.trades)) {
+                    showToast('Invalid backup file format.', 'error');
+                    return;
+                }
+                openConfirmModal(
+                    'Restore Backup?',
+                    `Replace current journal data with ${data.trades.length} trades and ${(data.screenshots || []).length} screenshots from this backup?`,
+                    async () => {
+                        await dbClear('trades');
+                        await dbClear('accounts');
+                        await dbClear('playbooks');
+                        await dbClear('dailyNotes');
+                        await dbClear('screenshots');
+
+                        const restoredAccounts = Array.isArray(data.accounts) && data.accounts.length ? data.accounts : [...DEFAULT_ACCOUNTS];
+                        const restoredPlaybooks = Array.isArray(data.playbooks) && data.playbooks.length ? data.playbooks : [...DEFAULT_PLAYBOOKS];
+                        const restoredNotes = data.dailyNotes && typeof data.dailyNotes === 'object' ? data.dailyNotes : {};
+
+                        if (Array.isArray(data.screenshots)) {
+                            for (const shot of data.screenshots) {
+                                if (shot && shot.id && shot.dataUrl) {
+                                    await dbPut('screenshots', {
+                                        id: shot.id,
+                                        blob: dataUrlToBlob(shot.dataUrl),
+                                        createdAt: shot.createdAt || Date.now()
+                                    });
+                                }
+                            }
+                        }
+
+                        for (const a of restoredAccounts) await saveAccountToDB(a);
+                        for (const p of restoredPlaybooks) await savePlaybookToDB(p);
+                        for (const [date, noteText] of Object.entries(restoredNotes)) {
+                            await saveDailyNoteToDB(date, noteText);
+                        }
+                        for (const t of data.trades) {
+                            const cleanT = { ...t, screenshotIds: Array.isArray(t.screenshotIds) ? [...t.screenshotIds] : [] };
+                            delete cleanT._resolvedShots;
+                            await saveTradeToDB(cleanT);
+                        }
+                        await dbPut('meta', { key: 'seeded_v1', value: true });
+
+                        await loadAllData();
+                        populateAccountSelectors();
+                        renderCurrentView();
+                        showToast('Backup restored successfully!');
+                    }
+                );
+            } catch (err) {
+                console.error(err);
+                showToast('Could not read JSON backup file.', 'error');
+            }
+        }
+
+        function exportCSV() {
+            const headers = ['Date', 'Pair', 'Direction', 'Result', 'Amount', 'NetPnL', 'Playbook', 'Notes'];
+            const rows = trades.map(t => [
+                t.date, t.pair, t.direction, t.result, t.amount, t.netPnl,
+                `"${(t.playbook || '').replace(/"/g, '""')}"`,
+                `"${(t.notes || '').replace(/"/g, '""')}"`
+            ].join(','));
+            const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `zellaclone-trades-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click(); URL.revokeObjectURL(url);
+            showToast('CSV exported.');
+        }
+
+        // ============================================================
+        // INITIALIZATION & EVENT LISTENERS
+        // ============================================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            await loadAllData();
+            lucide.createIcons();
+            applyAuthUI();
+            populateAccountSelectors();
+            renderDashboard();
+
+            // Auth tabs
+            document.querySelectorAll('.auth-tab').forEach(btn => {
+                btn.addEventListener('click', () => setAuthTab(btn.dataset.authTab));
+            });
+
+            // Login Form Submit
+            document.getElementById('loginForm').addEventListener('submit', async e => {
+                e.preventDefault();
+                const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+                if (!email) return;
+                const existing = profiles.find(p => p.email.toLowerCase() === email);
+
+                if (authMode === 'reset') {
+                    const newPw = document.getElementById('loginNewPassword').value;
+                    if (existing) {
+                        existing.password = newPw;
+                        await saveProfileToDB(existing);
+                    }
+                    setAuthTab('signin');
+                    showToast('Vault password updated. Sign in now.');
+                    return;
+                }
+
+                const nameInput = document.getElementById('loginName').value.trim();
+                const handleInput = document.getElementById('loginHandle').value.trim();
+                const pwInput = document.getElementById('loginPassword').value;
+                const derivedName = nameInput || existing?.name || email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                const derivedHandle = handleInput || existing?.handle || ('@' + email.split('@')[0].replace(/[^a-z0-9]/g, ''));
+
+                await completeLogin({
+                    name: derivedName,
+                    handle: derivedHandle,
+                    email,
+                    password: pwInput || existing?.password || '',
+                    role: 'Trader'
+                });
+            });
+
+            // JSON Backup Restore input listener
+            document.getElementById('jsonRestoreInput').addEventListener('change', async e => {
+                const file = e.target.files[0];
+                e.target.value = '';
+                await handleJSONRestoreFile(file);
+            });
+
+            // Header Account Switcher
+            document.getElementById('headerAccountSelect').addEventListener('change', e => {
+                selectedAccountId = e.target.value;
+                renderCurrentView();
+            });
+
+            // Sidebar nav
+            document.querySelectorAll('.nav-item').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+            document.getElementById('openSidebarBtn').addEventListener('click', openSidebar);
+            document.getElementById('closeSidebarBtn').addEventListener('click', closeSidebar);
+            document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar);
+
+            // Global search & range pills
+            document.getElementById('globalSearchInput').addEventListener('input', renderCurrentView);
+            document.querySelectorAll('.range-pill').forEach(pill => {
+                pill.addEventListener('click', () => {
+                    activeRange = pill.dataset.range;
+                    document.querySelectorAll('.range-pill').forEach(p => p.classList.toggle('active', p === pill));
+                    document.getElementById('customDateRange').classList.toggle('hidden', activeRange !== 'custom');
+                    renderCurrentView();
+                });
+            });
+            document.getElementById('rangeStart').addEventListener('change', renderCurrentView);
+            document.getElementById('rangeEnd').addEventListener('change', renderCurrentView);
+
+            // Calendar nav
+            document.getElementById('calPrevBtn').addEventListener('click', () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); });
+            document.getElementById('calNextBtn').addEventListener('click', () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); });
+
+            // Trade Modal toggles & screenshots
+            document.querySelectorAll('.dir-btn').forEach(b => b.addEventListener('click', () => setDirToggle(b.dataset.dir)));
+            document.querySelectorAll('.res-btn').forEach(b => b.addEventListener('click', () => setResToggle(b.dataset.res)));
+            const dz = document.getElementById('dropzone'), fi = document.getElementById('fScreenshotsInput');
+            dz.addEventListener('click', () => fi.click());
+            fi.addEventListener('change', async e => { await handleFiles(e.target.files); fi.value = ''; });
+            ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dropzone-active'); }));
+            ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dropzone-active'); }));
+            dz.addEventListener('drop', async e => await handleFiles(e.dataTransfer.files));
+
+            // Save Trade Form
+            document.getElementById('tradeForm').addEventListener('submit', async e => {
+                e.preventDefault();
+                const editId = document.getElementById('editTradeId').value;
+                const existingTrade = editId ? trades.find(x => x.id === editId) : null;
+                const oldShotIds = existingTrade && Array.isArray(existingTrade.screenshotIds) ? [...existingTrade.screenshotIds] : [];
+
+                const keptShotIds = [];
+                const resolvedShots = [];
+                for (const item of uploadedScreenshots) {
+                    if (item.id) {
+                        keptShotIds.push(item.id);
+                        resolvedShots.push({ id: item.id, url: item.url });
+                    } else if (item.blob instanceof Blob) {
+                        const newSid = await saveScreenshotBlob(item.blob);
+                        keptShotIds.push(newSid);
+                        resolvedShots.push({ id: newSid, url: item.url });
+                    }
+                }
+
+                for (const oldId of oldShotIds) {
+                    if (!keptShotIds.includes(oldId)) {
+                        await deleteScreenshotRecord(oldId);
+                    }
+                }
+
+                const result = document.getElementById('fResult').value;
+                const amt = Math.abs(parseFloat(document.getElementById('fAmount').value) || 0);
+                const netPnl = result === 'TP' ? amt : result === 'SL' ? -amt : 0;
+                const payload = {
+                    id: editId || 't-' + Date.now(),
+                    accountId: document.getElementById('fAccount').value || (accounts[0]?.id || ''),
+                    pair: document.getElementById('fPair').value.trim().toUpperCase(),
+                    date: document.getElementById('fDate').value,
+                    direction: document.getElementById('fDirection').value,
+                    result,
+                    amount: result === 'BE' ? 0 : amt,
+                    netPnl,
+                    playbook: document.getElementById('fPlaybook').value,
+                    notes: document.getElementById('fNotes').value.trim(),
+                    screenshotIds: keptShotIds,
+                    _resolvedShots: resolvedShots
+                };
+
+                await saveTradeToDB(payload);
+
+                if (editId) {
+                    const idx = trades.findIndex(x => x.id === editId);
+                    if (idx !== -1) trades[idx] = payload;
+                    showToast('Trade updated.');
+                } else {
+                    trades.push(payload);
+                    showToast(`Added ${payload.pair} (${payload.result}).`);
+                }
+                closeTradeModal();
+                renderCurrentView();
+            });
+
+            // Save Funded / Eval Account Form
+            document.getElementById('accountForm').addEventListener('submit', async e => {
+                e.preventDefault();
+                const editId = document.getElementById('editAccountId').value;
+                const accData = {
+                    id: editId || 'acc-' + Date.now(),
+                    name: document.getElementById('accName').value.trim(),
+                    type: document.getElementById('accType').value,
+                    status: document.getElementById('accStatus').value,
+                    startingBalance: parseFloat(document.getElementById('accStartBalance').value) || 0,
+                    profitTarget: parseFloat(document.getElementById('accProfitTarget').value) || 0,
+                    maxLossLimit: parseFloat(document.getElementById('accMaxLoss').value) || 0,
+                    dailyLossLimit: parseFloat(document.getElementById('accDailyLoss').value) || 0,
+                    maxTradeRisk: parseFloat(document.getElementById('accMaxTradeRisk').value) || 0
+                };
+                await saveAccountToDB(accData);
+                if (editId) {
+                    const idx = accounts.findIndex(x => x.id === editId);
+                    if (idx !== -1) accounts[idx] = accData;
+                    showToast('Account updated.');
+                } else {
+                    accounts.push(accData);
+                    selectedAccountId = accData.id;
+                    showToast(`Added ${accData.name}.`);
+                }
+                populateAccountSelectors();
+                closeAccountModal();
+                renderCurrentView();
+            });
+
+            // Save Playbook Form
+            document.getElementById('playbookForm').addEventListener('submit', async e => {
+                e.preventDefault();
+                const editId = document.getElementById('editPlaybookId').value;
+                const pb = {
+                    id: editId || 'pb-' + Date.now(),
+                    name: document.getElementById('pbName').value.trim(),
+                    description: document.getElementById('pbDesc').value.trim(),
+                    rules: document.getElementById('pbRules').value.split('\n').map(r => r.trim()).filter(Boolean)
+                };
+                await savePlaybookToDB(pb);
+                if (editId) {
+                    const idx = playbooks.findIndex(x => x.id === editId);
+                    if (idx !== -1) playbooks[idx] = pb;
+                    showToast('Playbook updated.');
+                } else {
+                    playbooks.push(pb);
+                    showToast('Playbook created.');
+                }
+                closePlaybookModal();
+                renderPlaybooks();
+            });
+
+            // Trades Log Filters
+            ['tradeSearchInput', 'filterPair', 'filterDirection', 'filterResult', 'filterPlaybook'].forEach(id => {
+                document.getElementById(id).addEventListener(id === 'tradeSearchInput' ? 'input' : 'change', renderTradesLog);
+            });
+
+            // Confirm & Lightbox close
+            document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+                if (pendingConfirm) await pendingConfirm();
+                closeConfirmModal();
+            });
+            document.getElementById('lightboxModal').addEventListener('click', e => { if (e.target.id === 'lightboxModal') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>
