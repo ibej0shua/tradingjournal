@@ -137,14 +137,39 @@
 
                     <div id="passwordFieldGroup">
                         <label class="block text-xs font-medium text-slate-400 mb-1">Password</label>
-                        <input id="loginPassword" type="password" placeholder="Enter your vault password"
-                            class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                        <div class="relative">
+                            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your vault password"
+                                class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 pr-11 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                            <button type="button" id="toggleLoginPassword" aria-label="Show password"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div id="newPasswordFieldGroup" class="hidden">
                         <label class="block text-xs font-medium text-slate-400 mb-1">New Password</label>
                         <input id="loginNewPassword" type="password" placeholder="Choose a new password"
                             class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <div id="passwordStrengthGroup" class="hidden space-y-2">
+                        <div class="grid grid-cols-4 gap-1.5" aria-label="Password strength">
+                            <span id="passwordBar1" class="h-1 rounded-full bg-slate-700 transition-colors"></span>
+                            <span id="passwordBar2" class="h-1 rounded-full bg-slate-700 transition-colors"></span>
+                            <span id="passwordBar3" class="h-1 rounded-full bg-slate-700 transition-colors"></span>
+                            <span id="passwordBar4" class="h-1 rounded-full bg-slate-700 transition-colors"></span>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px]">
+                            <span id="passwordStrengthText" class="text-slate-500">Password strength</span>
+                            <span id="passwordRequirementsText" class="text-slate-500">8+ characters</span>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Confirm Password</label>
+                            <input id="loginPasswordConfirm" type="password" autocomplete="new-password" placeholder="Re-enter password"
+                                class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
+                            <p id="passwordMatchText" class="mt-1 text-[10px] text-slate-500">Passwords must match</p>
+                        </div>
                     </div>
 
                     <p id="authHelperText" class="text-[11px] text-slate-400 leading-relaxed">
@@ -1267,14 +1292,18 @@
             const nameRow = document.getElementById('nameFieldsRow');
             const pwGroup = document.getElementById('passwordFieldGroup');
             const newPwGroup = document.getElementById('newPasswordFieldGroup');
+            const strengthGroup = document.getElementById('passwordStrengthGroup');
             const helper = document.getElementById('authHelperText');
             const submitBtn = document.getElementById('loginSubmitBtn');
+            const loginPassword = document.getElementById('loginPassword');
 
             if (mode === 'signin') {
                 nameRow.classList.add('hidden');
                 nameRow.classList.remove('grid');
                 pwGroup.classList.remove('hidden');
                 newPwGroup.classList.add('hidden');
+                strengthGroup.classList.add('hidden');
+                loginPassword.setAttribute('autocomplete', 'current-password');
                 helper.textContent = 'Sign in with your email to open your journal vault and load your saved records.';
                 submitBtn.innerHTML = `<i data-lucide="log-in" class="w-4 h-4"></i><span>Sign In to Journal</span>`;
             } else if (mode === 'signup') {
@@ -1282,15 +1311,19 @@
                 nameRow.classList.add('grid');
                 pwGroup.classList.remove('hidden');
                 newPwGroup.classList.add('hidden');
-                helper.textContent = 'Create a trader vault profile tied to your email address on this device.';
+                strengthGroup.classList.remove('hidden');
+                loginPassword.setAttribute('autocomplete', 'new-password');
+                helper.textContent = 'Create a secure trader account with Supabase email authentication.';
                 submitBtn.innerHTML = `<i data-lucide="user-plus" class="w-4 h-4"></i><span>Create Email Vault</span>`;
+                updatePasswordStrength();
             } else {
                 nameRow.classList.add('hidden');
                 nameRow.classList.remove('grid');
                 pwGroup.classList.add('hidden');
                 newPwGroup.classList.remove('hidden');
-                helper.textContent = 'Set a new local vault passcode for your email profile.';
-                submitBtn.innerHTML = `<i data-lucide="key-round" class="w-4 h-4"></i><span>Update Vault Password</span>`;
+                strengthGroup.classList.add('hidden');
+                helper.textContent = 'Send a secure password reset link to your email address.';
+                submitBtn.innerHTML = `<i data-lucide="key-round" class="w-4 h-4"></i><span>Send Reset Link</span>`;
             }
             lucide.createIcons({ nodes: [submitBtn] });
         }
@@ -1310,6 +1343,9 @@
         }
 
         async function signOutUser() {
+            if (typeof supabase !== 'undefined' && supabase.auth) {
+                await supabase.auth.signOut();
+            }
             currentUser = null;
             await saveSessionToDB(null);
             applyAuthUI();
@@ -2636,37 +2672,138 @@
                 btn.addEventListener('click', () => setAuthTab(btn.dataset.authTab));
             });
 
+            function updatePasswordStrength() {
+                const password = document.getElementById('loginPassword').value;
+                const confirm = document.getElementById('loginPasswordConfirm').value;
+                const checks = [
+                    password.length >= 8,
+                    /[a-z]/.test(password) && /[A-Z]/.test(password),
+                    /\d/.test(password),
+                    /[^A-Za-z0-9]/.test(password)
+                ];
+                const score = checks.filter(Boolean).length;
+                const bars = [1, 2, 3, 4].map(n => document.getElementById(`passwordBar${n}`));
+                const colors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-emerald-500'];
+                bars.forEach((bar, i) => {
+                    bar.className = `h-1 rounded-full transition-colors ${i < score ? colors[Math.max(0, score - 1)] : 'bg-slate-700'}`;
+                });
+                const labels = ['Too weak', 'Fair', 'Good', 'Strong'];
+                const strengthText = document.getElementById('passwordStrengthText');
+                strengthText.textContent = password ? labels[Math.max(0, score - 1)] : 'Password strength';
+                strengthText.className = `font-medium ${score >= 3 ? 'text-emerald-400' : score >= 2 ? 'text-yellow-400' : 'text-slate-500'}`;
+
+                const unmet = [];
+                if (password.length < 8) unmet.push('8+ characters');
+                if (!/[a-z]/.test(password) || !/[A-Z]/.test(password)) unmet.push('upper & lower case');
+                if (!/\d/.test(password)) unmet.push('a number');
+                document.getElementById('passwordRequirementsText').textContent = unmet.length ? unmet.join(', ') : 'Requirements met';
+
+                const matchText = document.getElementById('passwordMatchText');
+                const confirmInput = document.getElementById('loginPasswordConfirm');
+                if (!confirm) {
+                    matchText.textContent = 'Passwords must match';
+                    matchText.className = 'mt-1 text-[10px] text-slate-500';
+                    confirmInput.classList.remove('border-emerald-500', 'border-red-500');
+                } else if (password === confirm) {
+                    matchText.textContent = 'Passwords match';
+                    matchText.className = 'mt-1 text-[10px] text-emerald-400';
+                    confirmInput.classList.add('border-emerald-500');
+                    confirmInput.classList.remove('border-red-500');
+                } else {
+                    matchText.textContent = 'Passwords do not match';
+                    matchText.className = 'mt-1 text-[10px] text-red-400';
+                    confirmInput.classList.add('border-red-500');
+                    confirmInput.classList.remove('border-emerald-500');
+                }
+            }
+
+            document.getElementById('loginPassword').addEventListener('input', updatePasswordStrength);
+            document.getElementById('loginPasswordConfirm').addEventListener('input', updatePasswordStrength);
+            document.getElementById('toggleLoginPassword').addEventListener('click', () => {
+                const input = document.getElementById('loginPassword');
+                const showing = input.type === 'text';
+                input.type = showing ? 'password' : 'text';
+                document.getElementById('toggleLoginPassword').setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+                document.getElementById('toggleLoginPassword').innerHTML = `<i data-lucide="${showing ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>`;
+                lucide.createIcons({ nodes: [document.getElementById('toggleLoginPassword')] });
+            });
+
             // Login Form Submit
             document.getElementById('loginForm').addEventListener('submit', async e => {
                 e.preventDefault();
                 const email = document.getElementById('loginEmail').value.trim().toLowerCase();
                 if (!email) return;
-                const existing = profiles.find(p => p.email.toLowerCase() === email);
 
                 if (authMode === 'reset') {
-                    const newPw = document.getElementById('loginNewPassword').value;
-                    if (existing) {
-                        existing.password = newPw;
-                        await saveProfileToDB(existing);
+                    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                        redirectTo: window.location.origin + window.location.pathname
+                    });
+                    if (error) {
+                        showToast(error.message || 'Could not send reset email.');
+                        return;
                     }
-                    setAuthTab('signin');
-                    showToast('Vault password updated. Sign in now.');
+                    showToast('Password reset link sent. Check your email.');
                     return;
                 }
 
                 const nameInput = document.getElementById('loginName').value.trim();
                 const handleInput = document.getElementById('loginHandle').value.trim();
                 const pwInput = document.getElementById('loginPassword').value;
-                const derivedName = nameInput || existing?.name || email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                const derivedHandle = handleInput || existing?.handle || ('@' + email.split('@')[0].replace(/[^a-z0-9]/g, ''));
+                if (!pwInput) {
+                    showToast('Enter your password.');
+                    return;
+                }
 
+                if (authMode === 'signup') {
+                    const confirmInput = document.getElementById('loginPasswordConfirm');
+                    if (pwInput !== confirmInput.value) {
+                        showToast('Passwords do not match.');
+                        confirmInput.focus();
+                        return;
+                    }
+                    if (pwInput.length < 8 || !/[a-z]/.test(pwInput) || !/[A-Z]/.test(pwInput) || !/\d/.test(pwInput)) {
+                        showToast('Password must use 8+ characters, upper/lowercase letters, and a number.');
+                        document.getElementById('loginPassword').focus();
+                        return;
+                    }
+
+                    const derivedName = nameInput || email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                    const derivedHandle = handleInput || ('@' + email.split('@')[0].replace(/[^a-z0-9]/g, ''));
+                    const { data, error } = await supabase.auth.signUp({
+                        email,
+                        password: pwInput,
+                        options: { data: { name: derivedName, handle: derivedHandle } }
+                    });
+                    if (error) {
+                        showToast(error.message || 'Could not create account.');
+                        return;
+                    }
+
+                    if (!data.session) {
+                        showToast('Account created. Check your email to confirm it.');
+                        setAuthTab('signin');
+                        return;
+                    }
+
+                    await completeLogin({ name: derivedName, handle: derivedHandle, email, role: 'Trader' });
+                    showToast('Email account created.');
+                    return;
+                }
+
+                const { data, error } = await supabase.auth.signInWithPassword({ email, password: pwInput });
+                if (error) {
+                    showToast(error.message || 'Could not sign in.');
+                    return;
+                }
+                const existing = profiles.find(p => p.email.toLowerCase() === email);
+                const metadata = data.user?.user_metadata || {};
                 await completeLogin({
-                    name: derivedName,
-                    handle: derivedHandle,
+                    name: metadata.name || existing?.name || email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+                    handle: metadata.handle || existing?.handle || ('@' + email.split('@')[0].replace(/[^a-z0-9]/g, '')),
                     email,
-                    password: pwInput || existing?.password || '',
                     role: 'Trader'
                 });
+                showToast('Signed in successfully.');
             });
 
             // JSON Backup Restore input listener
