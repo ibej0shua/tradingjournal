@@ -119,12 +119,12 @@
                     <div id="nameFieldsRow" class="hidden grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-medium text-slate-400 mb-1">Trader Name</label>
-                            <input id="loginName" type="text" placeholder="Alex Mercer"
+                            <input id="loginName" type="text" placeholder="Trader Name"
                                 class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-400 mb-1">Handle</label>
-                            <input id="loginHandle" type="text" placeholder="@alexfx"
+                            <input id="loginHandle" type="text" placeholder="@handle"
                                 class="w-full bg-[#0b0f19] border border-[#263147] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500">
                         </div>
                     </div>
@@ -158,19 +158,6 @@
                     </button>
                 </form>
 
-                <!-- Quick Demo & Guest Actions -->
-                <div class="pt-3 border-t border-[#263147] grid grid-cols-2 gap-2.5">
-                    <button type="button" onclick="quickLoginDemo()"
-                        class="py-2 px-3 rounded-xl bg-[#0b0f19] hover:bg-indigo-500/15 border border-[#263147] hover:border-indigo-500/50 text-xs font-semibold text-indigo-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                        <span>Demo Trader</span>
-                    </button>
-                    <button type="button" onclick="quickLoginGuest()"
-                        class="py-2 px-3 rounded-xl bg-[#0b0f19] hover:bg-[#1c263b] border border-[#263147] text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-                        <i data-lucide="user" class="w-3.5 h-3.5"></i>
-                        <span>Guest Vault</span>
-                    </button>
-                </div>
             </div>
         </div>
     </div>
@@ -254,7 +241,7 @@
                         FX
                     </div>
                     <div class="min-w-0 flex-1">
-                        <div id="userDisplayName" class="text-xs font-semibold text-white truncate">Demo Trader</div>
+                        <div id="userDisplayName" class="text-xs font-semibold text-white truncate">Trader</div>
                         <div id="sidebarBalance" class="text-[11px] font-mono text-emerald-400 truncate">$100,000.00</div>
                     </div>
                     <button onclick="signOutUser()" title="Sign Out / Switch Vault" class="text-slate-400 hover:text-amber-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer">
@@ -1311,25 +1298,15 @@
         async function completeLogin(user) {
             currentUser = user;
             await saveSessionToDB(user);
-            if (user.email !== 'guest@zellaclone.io') {
-                const idx = profiles.findIndex(p => p.email.toLowerCase() === user.email.toLowerCase());
-                if (idx === -1) profiles.unshift(user);
-                else profiles[idx] = { ...profiles[idx], ...user };
-                await saveProfileToDB(profiles[idx === -1 ? 0 : idx]);
-            }
+            const idx = profiles.findIndex(p => p.email.toLowerCase() === user.email.toLowerCase());
+            if (idx === -1) profiles.unshift(user);
+            else profiles[idx] = { ...profiles[idx], ...user };
+            await saveProfileToDB(profiles[idx === -1 ? 0 : idx]);
             applyAuthUI();
             updateSyncStatusBadge('IndexedDB Saved');
             populateAccountSelectors();
             renderCurrentView();
             showToast(`Signed in as ${user.name}`);
-        }
-
-        function quickLoginDemo() {
-            completeLogin({ name: 'Alex Mercer', handle: '@alexfx', email: 'alex@zellaclone.io', role: 'Funded Trader' });
-        }
-
-        function quickLoginGuest() {
-            completeLogin({ name: 'Guest Trader', handle: '@guest', email: 'guest@zellaclone.io', role: 'Guest Vault' });
         }
 
         async function signOutUser() {
