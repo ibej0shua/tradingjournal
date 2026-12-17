@@ -17,6 +17,10 @@
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
+        window.tailwind = window.tailwind || {};
+        window.lucide = window.lucide || { createIcons() {} };
+    </script>
+    <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
@@ -1690,7 +1694,7 @@
         }
 
         async function getSupabaseUser() {
-            if (typeof supabase === 'undefined' || !supabase.auth) return null;
+            if (typeof supabase === 'undefined' || !supabase?.auth) return null;
             const { data } = await supabase.auth.getUser();
             return data?.user || null;
         }
@@ -2277,6 +2281,12 @@
             document.getElementById('kpiAvgLossVal').textContent = fmtShort(-st.avgLoss);
 
             renderDashboardRiskPanel();
+
+            if (typeof Chart === 'undefined') {
+                renderCalendar(list);
+                renderRecentTrades(list);
+                return;
+            }
 
             // Equity Curve
             destroyChart('dashEq');
@@ -3561,86 +3571,100 @@
             // Login Form Submit
             document.getElementById('loginForm').addEventListener('submit', async e => {
                 e.preventDefault();
-                const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-                if (!email) return;
-                if (!supabase?.auth) {
-                    showToast('Email registration is unavailable right now. Please reload and try again.');
-                    return;
-                }
+                const submitBtn = document.getElementById('loginSubmitBtn');
+                if (submitBtn.disabled) return;
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-busy', 'true');
+                submitBtn.classList.add('opacity-60');
+                try {
+                    const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+                    if (!email) return;
+                    if (!supabase?.auth) {
+                        showToast('Email sign-in is unavailable because the authentication service did not load. Check your connection and reload.', 'error');
+                        return;
+                    }
 
-                if (authMode === 'reset') {
-                    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-                        redirectTo: window.location.origin + window.location.pathname
-                    });
+                    if (authMode === 'reset') {
+                        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                            redirectTo: window.location.origin + window.location.pathname
+                        });
+                        if (error) {
+                            showToast(error.message || 'Could not send reset email.', 'error');
+                            return;
+                        }
+                        showToast('Password reset link sent. Check your email.');
+                        return;
+                    }
+
+                    const nameInput = document.getElementById('loginName').value.trim();
+                    const handleInput = document.getElementById('loginHandle').value.trim();
+                    const pwInput = document.getElementById('loginPassword').value;
+                    const previousLocalEmail = currentUser?.email || (profiles.length === 1 ? profiles[0].email : '');
+                    if (!pwInput) {
+                        showToast('Enter your password.', 'error');
+                        return;
+                    }
+
+                    if (authMode === 'signup') {
+                        const confirmInput = document.getElementById('loginPasswordConfirm');
+                        if (pwInput !== confirmInput.value) {
+                            showToast('Passwords do not match.', 'error');
+                            confirmInput.focus();
+                            return;
+                        }
+                        if (pwInput.length < 8 || !/[a-z]/.test(pwInput) || !/[A-Z]/.test(pwInput) || !/\d/.test(pwInput)) {
+                            showToast('Password must use 8+ characters, upper/lowercase letters, and a number.', 'error');
+                            document.getElementById('loginPassword').focus();
+                            return;
+                        }
+
+                        const derivedName = nameInput || email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                        const derivedHandle = handleInput || ('@' + email.split('@')[0].replace(/[^a-z0-9]/g, ''));
+                        const { data, error } = await supabase.auth.signUp({
+                            email,
+                            password: pwInput,
+                            options: { data: { name: derivedName, handle: derivedHandle } }
+                        });
+                        if (error) {
+                            showToast(error.message || 'Could not create account.', 'error');
+                            return;
+                        }
+
+                        if (!data.session) {
+                            showToast('Account created. Check your email to confirm it.');
+                            setAuthTab('signin');
+                            return;
+                        }
+
+                        await completeLogin({ name: derivedName, handle: derivedHandle, email, role: 'Trader' });
+                        await pullCloudJournal(previousLocalEmail);
+                        showToast('Email account created.');
+                        return;
+                    }
+
+                    const { data, error } = await supabase.auth.signInWithPassword({ email, password: pwInput });
                     if (error) {
-                        showToast(error.message || 'Could not send reset email.');
+                        showToast(error.message || 'Could not sign in.', 'error');
                         return;
                     }
-                    showToast('Password reset link sent. Check your email.');
-                    return;
-                }
-
-                const nameInput = document.getElementById('loginName').value.trim();
-                const handleInput = document.getElementById('loginHandle').value.trim();
-                const pwInput = document.getElementById('loginPassword').value;
-                const previousLocalEmail = currentUser?.email || (profiles.length === 1 ? profiles[0].email : '');
-                if (!pwInput) {
-                    showToast('Enter your password.');
-                    return;
-                }
-
-                if (authMode === 'signup') {
-                    const confirmInput = document.getElementById('loginPasswordConfirm');
-                    if (pwInput !== confirmInput.value) {
-                        showToast('Passwords do not match.');
-                        confirmInput.focus();
-                        return;
-                    }
-                    if (pwInput.length < 8 || !/[a-z]/.test(pwInput) || !/[A-Z]/.test(pwInput) || !/\d/.test(pwInput)) {
-                        showToast('Password must use 8+ characters, upper/lowercase letters, and a number.');
-                        document.getElementById('loginPassword').focus();
-                        return;
-                    }
-
-                    const derivedName = nameInput || email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                    const derivedHandle = handleInput || ('@' + email.split('@')[0].replace(/[^a-z0-9]/g, ''));
-                    const { data, error } = await supabase.auth.signUp({
+                    const existing = profiles.find(p => p.email.toLowerCase() === email);
+                    const metadata = data.user?.user_metadata || {};
+                    await completeLogin({
+                        name: metadata.name || existing?.name || email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+                        handle: metadata.handle || existing?.handle || ('@' + email.split('@')[0].replace(/[^a-z0-9]/g, '')),
                         email,
-                        password: pwInput,
-                        options: { data: { name: derivedName, handle: derivedHandle } }
+                        role: 'Trader'
                     });
-                    if (error) {
-                        showToast(error.message || 'Could not create account.');
-                        return;
-                    }
-
-                    if (!data.session) {
-                        showToast('Account created. Check your email to confirm it.');
-                        setAuthTab('signin');
-                        return;
-                    }
-
-                    await completeLogin({ name: derivedName, handle: derivedHandle, email, role: 'Trader' });
                     await pullCloudJournal(previousLocalEmail);
-                    showToast('Email account created.');
-                    return;
+                    showToast('Signed in successfully.');
+                } catch (error) {
+                    console.error('Authentication request failed:', error);
+                    showToast(error.message || 'Authentication failed. Check your connection and try again.', 'error');
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.removeAttribute('aria-busy');
+                    submitBtn.classList.remove('opacity-60');
                 }
-
-                const { data, error } = await supabase.auth.signInWithPassword({ email, password: pwInput });
-                if (error) {
-                    showToast(error.message || 'Could not sign in.');
-                    return;
-                }
-                const existing = profiles.find(p => p.email.toLowerCase() === email);
-                const metadata = data.user?.user_metadata || {};
-                await completeLogin({
-                    name: metadata.name || existing?.name || email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-                    handle: metadata.handle || existing?.handle || ('@' + email.split('@')[0].replace(/[^a-z0-9]/g, '')),
-                    email,
-                    role: 'Trader'
-                });
-                await pullCloudJournal(previousLocalEmail);
-                showToast('Signed in successfully.');
             });
 
             // JSON Backup Restore input listener
